@@ -121,13 +121,18 @@ async function startCameraTracker() {
   document.body.appendChild(video);
   cameraVideo = video;
   applyDebugView();
+  hud.warn.textContent = "カメラ起動中…";
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { width: 640, height: 480, facingMode: "user" },
   });
   video.srcObject = stream;
   await video.play();
+  hud.warn.textContent = "MediaPipe 初期化中…（WASM・モデル読込）";
   const { createRealTracker } = await import("./hand_tracker.js");
   tracker = await createRealTracker(video);
+  if (tracker.fallbackReason) {
+    hud.warn.textContent = "GPU初期化に使えないためCPUへフォールバック: " + tracker.fallbackReason;
+  }
   startLoop();
 }
 
@@ -148,7 +153,8 @@ async function loop() {
   hud.warn.textContent =
     (l.undetected ? "左手 未検出 " : "") + (r.undetected ? "右手 未検出" : "");
   debugEl.textContent =
-    `mock: ${tracker.mode} debug=${debugMode}\n左 phase=${l.phase} orient=${l.orientation} camera=${l.camera} fist=${l.fist}\n右 phase=${r.phase} orient=${r.orientation} camera=${r.camera} fist=${r.fist}\nBPM=${state.bpm} VOL=${Math.round(state.volume * 100)}%`;
+    `mock: ${tracker.mode} debug=${debugMode}\n左 phase=${l.phase} orient=${l.orientation} camera=${l.camera} fist=${l.fist}\n右 phase=${r.phase} orient=${r.orientation} camera=${r.camera} fist=${r.fist}\nBPM=${state.bpm} VOL=${Math.round(state.volume * 100)}%` +
+    (tracker.fallbackReason ? `\nCPUフォールバック: ${tracker.fallbackReason}` : "");
 
   requestAnimationFrame(loop);
 }
