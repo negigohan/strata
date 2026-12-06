@@ -61,37 +61,52 @@ function pushEffect(text, pos) {
 
 let lastHands = [];
 let tracker = null;
+let loopRunning = false;
+const mock = new URLSearchParams(window.location.search).get("mock") === "1";
 
-async function init() {
+function sizeCanvas() {
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
-  const mock = new URLSearchParams(window.location.search).get("mock") === "1";
-  if (mock) {
-    tracker = createMockTracker();
-    window.addEventListener("keydown", (ev) => {
-      const k = ev.key.toLowerCase();
-      if (k === "q") tracker.triggerGesture("right", "up");
-      if (k === "w") tracker.triggerGesture("right", "down");
-      if (k === "a") tracker.triggerGesture("left", "up");
-      if (k === "s") tracker.triggerGesture("left", "down");
-      if (k === "d") tracker.setBothPalm("camera");
-      if (k === "f") tracker.setBothFist(true);
-      if (k === "g") tracker.setBothFist(false);
-    });
-  } else {
-    const video = document.createElement("video");
-    video.setAttribute("playsinline", "true");
-    video.style.display = "none";
-    document.body.appendChild(video);
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: 640, height: 480, facingMode: "user" },
-    });
-    video.srcObject = stream;
-    await video.play();
-    const { createRealTracker } = await import("./hand_tracker.js");
-    tracker = await createRealTracker(video);
+}
+
+function startLoop() {
+  if (!loopRunning) {
+    loopRunning = true;
+    requestAnimationFrame(loop);
   }
-  requestAnimationFrame(loop);
+}
+
+function startMock() {
+  sizeCanvas();
+  tracker = createMockTracker();
+  window.addEventListener("keydown", (ev) => {
+    const k = ev.key.toLowerCase();
+    if (k === "q") tracker.triggerGesture("right", "up");
+    if (k === "w") tracker.triggerGesture("right", "down");
+    if (k === "a") tracker.triggerGesture("left", "up");
+    if (k === "s") tracker.triggerGesture("left", "down");
+    if (k === "d") tracker.setBothPalm("camera");
+    if (k === "f") tracker.setBothFist(true);
+    if (k === "g") tracker.setBothFist(false);
+  });
+  startLoop();
+}
+
+// ユーザのクリック時にカメラを要求してトラッカーを作る（失敗時は再試行可能）。
+async function startCameraTracker() {
+  sizeCanvas();
+  const video = document.createElement("video");
+  video.setAttribute("playsinline", "true");
+  video.style.display = "none";
+  document.body.appendChild(video);
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { width: 640, height: 480, facingMode: "user" },
+  });
+  video.srcObject = stream;
+  await video.play();
+  const { createRealTracker } = await import("./hand_tracker.js");
+  tracker = await createRealTracker(video);
+  startLoop();
 }
 
 async function loop() {
@@ -132,16 +147,52 @@ document.getElementById("resetBtn").addEventListener("click", () => {
   audio.setVolume(state.volume);
 });
 
-// AudioContext はユーザ操作後に起動する（ブラウザ制約）
-window.addEventListener("click", async () => {
-  if (!audio.ready) {
-    await audio.init();
-    audio.setBpm(state.bpm);
-    audio.setVolume(state.volume);
+// AudioContext とカメラはユーザのクリック後に起動する（ブラウザ制約）。
+// 失敗しても tracker・audio は未初期化のまま残り、次のクリックで再試行できる。
+async function initOnUserGesture() {
+  if (location.protocol === "file:") {
+    hud.warn.textContent =
+      "file:// ではカメラとMediaPipeが使えません。python -m http.server 8765 を起動し http://localhost:8765/index.html を開いてください";
+    return;
   }
-});
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    hud.warn.textContent = "このページではカメラAPIが使えません（http://localhost で開いてください）";
+    return;
+  }
+  if (!audio.ready) {
+    try {
+      await audio.init();
+      audio.setBpm(state.bpm);
+      audio.setVolume(state.volume);
+    } catch (e) {
+      hud.warn.textContent = "音声初期化エラー: " + e.message + "（再度クリックで再試行）";
+      console.error(e);
+      return;
+    }
+  }
+  if (!tracker) {
+    try {
+      await startCameraTracker();
+      hud.warn.textContent = "";
+    } catch (e) {
+      const n = e && e.name ? e.name : "Error";
+      const msg =
+        n === "NotAllowedError"
+          ? "カメラ権限が拒否されました。アドレスバーのサイト設定でカメラを「許可」にし、再度クリックしてください"
+          : n === "NotFoundError" || n === "OverconstrainedError"
+            ? "使用できるカメラが見つかりません（接続とカメラ設定を確認して再度クリック）"
+            : n === "NotReadableError"
+              ? "カメラが他のアプリで使用中です。他のアプリを閉じて再度クリックしてください"
+              : "カメラ初期化エラー: " + n + " " + (e.message || "") + "（再度クリックで再試行）";
+      hud.warn.textContent = msg;
+      console.error(e);
+    }
+  }
+}
 
-init().catch((err) => {
-  hud.warn.textContent = "初期化エラー: " + err.message;
-  console.error(err);
-});
+if (mock) {
+  startMock();
+} else {
+  hud.state.textContent = "停止中（ページをクリックしてカメラと音声を開始）";
+  window.addEventListener("click", () => initOnUserGesture());
+}

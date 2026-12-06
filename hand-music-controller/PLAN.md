@@ -2,7 +2,7 @@
 
 ## 0. 確定事項（全項目合意済み）
 - 作業スペース: `hand-music-controller/`（本 PLAN.md の置き場所）
-- 実行環境: Windows、Chrome（全コマンド Windows 前提）
+- 実行環境: Windows、Chrome/Edge（Chromium系。全コマンド Windows 前提）
 
 ## 1. プラットフォーム: ブラウザ Web アプリ
 - Chrome ＋ ローカル HTTP サーバ、MediaPipe は CDN 利用。インストール不要。
@@ -44,7 +44,7 @@
 ## 8. 非機能要件
 - 計測（往復完結）→音変化まで 150ms 以下为目标、GPU（WebGL）デリゲート＋AudioWorklet＋Video mode で低遅延化
 - カメラ 640x480@30fps、録画・外部送信なし（ローカル処理のみ、MediaPipe モデルは初回 CDN 取得）
-- 対応ブラウザ: Chrome のみ
+- 対応ブラウザ: Chrome, Edge（Chromium系。getUserMedia・WebGL・AudioWorklet・MediaPipe CDNは Edgeでも利用可）
 
 ## 9. 受入条件（チェックリスト型、検出率 90% 込み）
 1. 両掌表で即時開始
@@ -59,3 +59,16 @@
 - `index.html` / `main.js` / `hand_tracker.js`（MediaPipe＋掌法線）/ `gestures.js`（往復・掌向き・こぶし検出）/ `audio_engine.js`（js-synthesizer）/ `assets/`（MIDI・SoundFont）
 - 起動: ローカル HTTP サーバ（file:// では MediaPipe の WASM が動かないため）
 - git: https://github.com/negigohan/strata.git の `hand-music-controller/` に commit & push
+
+## 11. 修復（2026-12-06）: 画面クリックでカメラが有効化されない
+- 原因（調査済み）: `main.js` の `getUserMedia` はページ読み込み時の `init()` で1回だけ実行され、クリックは音声初期化のみ。カメラ要求の実現箇所が無く、失敗時はループが永久停止して再試行経路もない。
+- 修復仕様:
+  1. 音声＋カメラの初期化を**ページの最初のクリック**で実行する（mock モードは従来どおり読み込み時）。
+  2. `tracker` が未作成なら**次のクリックで再試行**できる（永久停止しない）。
+  3. 失敗時は `#warn` に具体理由を表示: 権限拒否（サイト設定で許可→再クリック）/ カメラ無し / 他アプリ使用中 / file:// 起動（`python -m http.server 8765` 指示）。
+  4. 対応ブラウザを Chrome/Edge に拡大（ユーザは Edge 利用）。
+- 受入条件:
+  1. Edge/Chrome でクリックするとカメラ許可ダイアログが出、許可でカメラ有効化（debug に `mock: camera`）
+  2. 拒否時は警告表示。サイト設定で権限リセット後、再クリックでダイアログが再出る
+  3. file:// で開くと警告表示されカメラ要求はしない
+  4. mock モード（?mock=1）の挙動は不変

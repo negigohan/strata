@@ -4,7 +4,7 @@ Webカメラでの両手の動きで、クラシック音楽（モーツァル�
 テンポと音量を操作するブラウザアプリ。
 
 ## 動作条件
-- Windows + Chrome
+- Windows + Chrome/Edge（Chromium系）
 - Webカメラ（前面カメラ、640x480）
 - 音声出力
 
@@ -21,8 +21,10 @@ powershell -File setup_assets.ps1
 ```powershell
 python -m http.server 8765 --bind 127.0.0.1
 ```
-Chrome で `http://localhost:8765/index.html` を開き、**ページを一度クリック**すると音声が初期化される
+Chrome/Edge で `http://localhost:8765/index.html` を開き、**ページを一度クリック**すると音声とカメラが初期化される
 （ブラウザ制約）。カメラ許可を求められるので許可する。
+初期化に失敗すると右下に警告（権限拒否/カメラ無し/他アプリ使用中/file://）が表示され、
+**再度クリックで再試行**できる。権限を拒否した場合はアドレスバーのサイト設定でカメラを「許可」に変えてから再クリック。
 
 ## 操作（PLAN.md と同じ仕様）
 - 両掌がカメラ側を向く → 即時再生開始
