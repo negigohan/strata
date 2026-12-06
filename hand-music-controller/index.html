@@ -9,7 +9,7 @@
   #hud {
     position: absolute; top: 16px; right: 16px; padding: 12px 16px;
     background: rgba(20,24,32,0.85); border: 1px solid #2b3242; border-radius: 10px;
-    font-size: 16px; line-height: 1.55; min-width: 250px;
+    font-size: 16px; line-height: 1.55; min-width: 250px; z-index: 3;
   }
   #hud .big { font-size: 26px; font-weight: 700; color: #ffd36e; }
   #hud .vol { font-size: 26px; font-weight: 700; color: #6ec7ff; }
@@ -17,14 +17,14 @@
   #hud .warn { color: #ff8080; }
   #resetBtn {
     position: absolute; bottom: 22px; right: 16px; padding: 10px 18px; font-size: 16px;
-    background: #2b3242; color: #e6e6e6; border: 1px solid #4a5568; border-radius: 8px; cursor: pointer;
+    background: #2b3242; color: #e6e6e6; border: 1px solid #4a5568; border-radius: 8px; cursor: pointer; z-index: 3;
   }
   #resetBtn:hover { background: #3a4356; }
   #debug {
-    position: absolute; bottom: 22px; left: 16px; font-size: 12px; color: #8fa0bd; white-space: pre;
+    position: absolute; bottom: 22px; left: 16px; font-size: 12px; color: #8fa0bd; white-space: pre; z-index: 3;
   }
   #banner {
-    position: absolute; top: 16px; left: 16px; font-size: 14px; color: #9fb0cc;
+    position: absolute; top: 16px; left: 16px; font-size: 14px; color: #9fb0cc; z-index: 3;
   }
 </style>
 </head>
