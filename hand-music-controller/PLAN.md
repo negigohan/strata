@@ -96,6 +96,7 @@
 - 受入条件: Edge でクリック後、GPU不可でも15秒以内にCPUでループが起動し骨格アニメが描画される
 - 追加(2026-12-06 検証): debug の `detErr` が `landmarker.detectInVideo is not a function` を検出。HandLandmarker(JS) に `detectInVideo` は無く、VIDEO モードは `detect(video)` をフレームごとに呼ぶ。修正済み
 - 追加(2026-12-07 検証): `detect(video)` は IMAGE モード専用（`Task is not initialized with image mode`）。runningMode VIDEO では `detectVideo(video, timestampMs)` を使う。修正済み
+- 追加(2026-12-07 検証2): `detectVideo` も存在せず。tasks-vision 1.3.0 の `vision.d.ts` を直接確認し、VIDEO モードの正解は **`detectForVideo(videoFrame, timestampMs)`**。修正済み（`raw`/`detErr` 表示で検出数を検証）
 
 ## 14. 修復（2026-12-06）: デバッグ映像が HUD/debug 文字を覆う（z-index）
 - 症状: 全面映像表示時に右上HUD・左下debug・バナー・リセットボタンが映像の後ろに隠れる
