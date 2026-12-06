@@ -48,8 +48,8 @@ export async function createRealTracker(videoEl) {
       lastTs = tsMs;
       let res;
       try {
-        // HandLandmarker (JS) の VIDEO モードは detect(video) をフレームごとに呼ぶ（detectInVideo は存在しない）
-        res = landmarker.detect(videoEl);
+        // runningMode VIDEO では detectVideo(video, timestampMs) を呼ぶ（detect は IMAGE モード専用）
+        res = landmarker.detectVideo(videoEl, tsMs);
       } catch (e) {
         // 映像読み込み待ち等でフレームが読めない場合は次フレームを待つ
         tracker.lastErr = e && e.message ? e.message : String(e);
