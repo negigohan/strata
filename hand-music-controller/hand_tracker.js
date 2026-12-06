@@ -58,10 +58,20 @@ export async function createRealTracker(videoEl) {
       tracker.lastErr = null;
       const hands = [];
       for (let i = 0; i < res.landmarks.length; i++) {
-        const lm = res.landmarks[i].map((p) => ({ x: 1 - p.x, y: p.y, z: p.z }));
-        const label = res.handedness[i][0].label;
-        // 前面カメラの未反転フレームでは label が反転するので補正する
-        hands.push({ side: label === "Right" ? "left" : "right", landmarks: lm });
+        // 鏡像空間: x を反転し、奥行 z も反転（「画面へ指す」＝「画面奥へ指す」表示）
+        const lm = res.landmarks[i].map((p) => ({ x: 1 - p.x, y: p.y, z: -p.z }));
+        hands.push({ landmarks: lm, label: res.handedness[i][0].label });
+      }
+      if (hands.length === 2) {
+        // 2手時はミラー空間の x 順で左右を確定（x大＝画面右＝自分の右手）。
+        // MediaPipe の利き手ラベルは2手時に同一ラベルを出す既知挙動を使わない。
+        const [a, b] = hands[0].landmarks[0].x <= hands[1].landmarks[0].x
+          ? [hands[0], hands[1]] : [hands[1], hands[0]];
+        a.side = "left";
+        b.side = "right";
+      } else {
+        // 单手時のみ handedness ラベル＋反転補正（未ミラー流の前面カメラ）
+        for (const h of hands) h.side = h.label === "Right" ? "left" : "right";
       }
       return hands;
     },

@@ -1,7 +1,7 @@
-import { createMockTracker } from "./mock_tracker.js";
-import { GestureEngine, PARAMS } from "./gestures.js";
-import { drawScene } from "./draw.js";
-import { AudioEngine } from "./audio_engine.js";
+import { createMockTracker } from "./mock_tracker.js?fix15b";
+import { GestureEngine, PARAMS } from "./gestures.js?fix15b";
+import { drawScene } from "./draw.js?fix15b";
+import { AudioEngine } from "./audio_engine.js?fix15b";
 
 const canvas = document.getElementById("stage");
 const ctx = canvas.getContext("2d");
@@ -108,6 +108,13 @@ function startMock() {
     if (k === "d") tracker.setBothPalm("camera");
     if (k === "f") tracker.setBothFist(true);
     if (k === "g") tracker.setBothFist(false);
+    // 検証用: p でキャンバススナップショットをダウンロード（肉付き描画の確認）
+    if (k === "p") {
+      const a = document.createElement("a");
+      a.href = canvas.toDataURL("image/png");
+      a.download = "mock_shot.png";
+      a.click();
+    }
   });
   startLoop();
 }
@@ -139,7 +146,8 @@ async function startCameraTracker() {
 async function loop() {
   const ts = performance.now();
   const hands = tracker.detect(ts);
-  if (hands && hands.length > 0) lastHands = hands;
+  // 検出空のフレームは幽霊手（旧 landmark）を残さない。未検出判定と開始/停止のstale発火を防ぐ。
+  lastHands = hands && hands.length > 0 ? hands : [];
   engine.process(lastHands, ts);
 
   drawScene(ctx, canvas.width, canvas.height, lastHands, state.effects, ts, !debugMode);
@@ -153,7 +161,7 @@ async function loop() {
   hud.warn.textContent =
     (l.undetected ? "左手 未検出 " : "") + (r.undetected ? "右手 未検出" : "");
   debugEl.textContent =
-    `mock: ${tracker.mode} debug=${debugMode}\n左 phase=${l.phase} orient=${l.orientation} camera=${l.camera} fist=${l.fist}\n右 phase=${r.phase} orient=${r.orientation} camera=${r.camera} fist=${r.fist}\nBPM=${state.bpm} VOL=${Math.round(state.volume * 100)}%` +
+    `mock: ${tracker.mode} debug=${debugMode} fix15b\n左 phase=${l.phase} orient=${l.orientation} camera=${l.camera} fist=${l.fist}\n右 phase=${r.phase} orient=${r.orientation} camera=${r.camera} fist=${r.fist}\n右 baseY=${engine.states.right.baseY?.toFixed(3)} smoothY=${engine.states.right.smoothY?.toFixed(3)} peak=${engine.states.right.peakY?.toFixed(3)} outDir=${engine.states.right.outDir}\nBPM=${state.bpm} VOL=${Math.round(state.volume * 100)}%` +
     `\nraw=${hands ? hands.length : 0} detErr=${tracker.lastErr || ""}` +
     (tracker.fallbackReason ? `\nCPUフォールバック: ${tracker.fallbackReason}` : "");
 

@@ -1,4 +1,4 @@
-import { palmOrientation, facesCamera, isFist, wrist } from "./hand_shape.js";
+import { palmNormal, classifyNormal, isFist, wrist } from "./hand_shape.js?fix15b";
 
 const PARAMS = {
   amplitude: 0.05,      // 画面高さの 5% を片側振幅
@@ -26,6 +26,7 @@ function newHandState() {
     settleUntil: 0,
     lastFire: 0,
     lastSeen: 0,
+    nEMA: null, // 掌法線の指数平滑（ノイズで向きが飛ぶのを抑える）
     orientation: null,
     camera: false,
     fist: false,
@@ -49,6 +50,7 @@ export class GestureEngine {
       if (!hand) {
         if (st.lastSeen && ts - st.lastSeen > PARAMS.undetectedMs) st.undetected = true;
         st.phase = "idle";
+        st.nEMA = null; // 消失したら法線平滑をリセット（再検出で古い向きを引き継がない）
         continue;
       }
       st.lastSeen = ts;
@@ -62,8 +64,20 @@ export class GestureEngine {
     const st = this.states[side];
     const y = wrist(hand.landmarks).y;
     st.smoothY = st.smoothY === null ? y : st.smoothY + 0.35 * (y - st.smoothY);
-    st.orientation = palmOrientation(hand.landmarks);
-    st.camera = facesCamera(hand.landmarks);
+    // 掌法線をEMA平滑化し、平滑法線で分類する（zノイズで向きがnullに飛ぶのを抑止）
+    const n = palmNormal(hand.landmarks);
+    if (st.nEMA === null) st.nEMA = n;
+    else {
+      st.nEMA = {
+        x: st.nEMA.x + 0.3 * (n.x - st.nEMA.x),
+        y: st.nEMA.y + 0.3 * (n.y - st.nEMA.y),
+        z: st.nEMA.z + 0.3 * (n.z - st.nEMA.z),
+      };
+    }
+    const nl = Math.hypot(st.nEMA.x, st.nEMA.y, st.nEMA.z) || 1e-9;
+    const cls = classifyNormal({ x: st.nEMA.x / nl, y: st.nEMA.y / nl, z: st.nEMA.z / nl });
+    st.orientation = cls === "up" || cls === "down" ? cls : null;
+    st.camera = cls === "camera";
     st.fist = isFist(hand.landmarks);
     if (st.baseY === null) st.baseY = st.smoothY;
 
@@ -72,7 +86,11 @@ export class GestureEngine {
       st.baseY += 0.6 * (st.smoothY - st.baseY);
       return;
     }
-    st.baseY += 0.04 * (st.smoothY - st.baseY);
+    // 基準追従は「ドリフト吸収」専用。振幅の半分を超えた移動は意図的な往復なので追わない。
+    // (60fps では追従が振幅判定を打ち消して発火しない。実カメラ 30fps でも同様。)
+    if (st.phase === "idle" && Math.abs(st.smoothY - st.baseY) < PARAMS.amplitude / 2) {
+      st.baseY += 0.04 * (st.smoothY - st.baseY);
+    }
 
     if (st.phase === "idle") {
       const dy = st.smoothY - st.baseY;
@@ -109,7 +127,9 @@ export class GestureEngine {
     const bySide = {};
     for (const h of hands) bySide[h.side] = h;
     if (!bySide.left || !bySide.right) return;
-    const bothCamera = facesCamera(bySide.left.landmarks) && facesCamera(bySide.right.landmarks);
+    const camL = classifyNormal(palmNormal(bySide.left.landmarks)) === "camera";
+    const camR = classifyNormal(palmNormal(bySide.right.landmarks)) === "camera";
+    const bothCamera = camL && camR;
     const bothFist = isFist(bySide.left.landmarks) && isFist(bySide.right.landmarks);
     if (bothCamera) this.hooks.onStart();
     if (bothFist) this.hooks.onStop();
