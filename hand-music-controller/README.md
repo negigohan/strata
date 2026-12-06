@@ -40,6 +40,11 @@ Chrome/Edge で `http://localhost:8765/index.html` を開き、**ページを一
 `http://localhost:8765/index.html?mock=1`
 キー割り当て: q=右手掌上往復 / w=右手掌下往復 / a=左手掌上往復 / s=左手掌下往復 / d=両掌カメラ / f=両手こぶし / g=両手開掌
 
+## デバッグ表示（カメラ映像）
+`http://localhost:8765/index.html?debug=1`
+カメラ映像を**全面ミラー表示**し、骨格アニメをその上に重ねる。「カメラが手を映しているか」の確認用。
+**v キー**で表示/非表示を切替（カメラモード時）。
+
 ## 検出ロジック
 - 掌の向き: MediaPipe の 21 landmarks から手のひら法線を算出（wrist→middle MCP と index MCP→pinky MCP の外積）
   - `hand_shape.js` の `CAMERA_Z_SIGN` がカメラ側の符号。実カメラで判定が反転する場合はこの符号を反転させる

@@ -8,10 +8,12 @@ const COLOR = {
   unknown: "#5b6472",
 };
 
-export function drawScene(ctx, W, H, hands, effects, ts) {
+export function drawScene(ctx, W, H, hands, effects, ts, fillBackground = true) {
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = "#12141a";
-  ctx.fillRect(0, 0, W, H);
+  if (fillBackground) {
+    ctx.fillStyle = "#12141a";
+    ctx.fillRect(0, 0, W, H);
+  }
 
   for (const h of hands) {
     drawHand(ctx, W, H, h);

@@ -63,6 +63,8 @@ let lastHands = [];
 let tracker = null;
 let loopRunning = false;
 const mock = new URLSearchParams(window.location.search).get("mock") === "1";
+let debugMode = new URLSearchParams(window.location.search).get("debug") === "1";
+let cameraVideo = null;
 
 function sizeCanvas() {
   canvas.width = window.innerWidth;
@@ -73,6 +75,24 @@ function startLoop() {
   if (!loopRunning) {
     loopRunning = true;
     requestAnimationFrame(loop);
+  }
+}
+
+// デバッグ表示: カメラ映像を全面ミラーの背景としてキャンバス下に置く。
+function applyDebugView() {
+  if (!cameraVideo) return;
+  if (debugMode) {
+    cameraVideo.style.display = "block";
+    cameraVideo.style.position = "absolute";
+    cameraVideo.style.inset = "0";
+    cameraVideo.style.width = "100%";
+    cameraVideo.style.height = "100%";
+    cameraVideo.style.objectFit = "cover";
+    cameraVideo.style.transform = "scaleX(-1)";
+    cameraVideo.style.zIndex = "1";
+    canvas.style.zIndex = "2";
+  } else {
+    cameraVideo.style.display = "none";
   }
 }
 
@@ -99,6 +119,8 @@ async function startCameraTracker() {
   video.setAttribute("playsinline", "true");
   video.style.display = "none";
   document.body.appendChild(video);
+  cameraVideo = video;
+  applyDebugView();
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { width: 640, height: 480, facingMode: "user" },
   });
@@ -115,7 +137,7 @@ async function loop() {
   if (hands && hands.length > 0) lastHands = hands;
   engine.process(lastHands, ts);
 
-  drawScene(ctx, canvas.width, canvas.height, lastHands, state.effects, ts);
+  drawScene(ctx, canvas.width, canvas.height, lastHands, state.effects, ts, !debugMode);
   state.effects = state.effects.filter((e) => ts - e.born < 1500);
 
   hud.bpm.textContent = Math.round(state.bpm);
@@ -126,7 +148,7 @@ async function loop() {
   hud.warn.textContent =
     (l.undetected ? "左手 未検出 " : "") + (r.undetected ? "右手 未検出" : "");
   debugEl.textContent =
-    `mock: ${tracker.mode}\n左 phase=${l.phase} orient=${l.orientation} camera=${l.camera} fist=${l.fist}\n右 phase=${r.phase} orient=${r.orientation} camera=${r.camera} fist=${r.fist}\nBPM=${state.bpm} VOL=${Math.round(state.volume * 100)}%`;
+    `mock: ${tracker.mode} debug=${debugMode}\n左 phase=${l.phase} orient=${l.orientation} camera=${l.camera} fist=${l.fist}\n右 phase=${r.phase} orient=${r.orientation} camera=${r.camera} fist=${r.fist}\nBPM=${state.bpm} VOL=${Math.round(state.volume * 100)}%`;
 
   requestAnimationFrame(loop);
 }
@@ -195,4 +217,10 @@ if (mock) {
 } else {
   hud.state.textContent = "停止中（ページをクリックしてカメラと音声を開始）";
   window.addEventListener("click", () => initOnUserGesture());
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key.toLowerCase() === "v" && tracker && tracker.mode === "camera") {
+      debugMode = !debugMode;
+      applyDebugView();
+    }
+  });
 }
