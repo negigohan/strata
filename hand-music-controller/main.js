@@ -154,6 +154,7 @@ async function loop() {
     (l.undetected ? "左手 未検出 " : "") + (r.undetected ? "右手 未検出" : "");
   debugEl.textContent =
     `mock: ${tracker.mode} debug=${debugMode}\n左 phase=${l.phase} orient=${l.orientation} camera=${l.camera} fist=${l.fist}\n右 phase=${r.phase} orient=${r.orientation} camera=${r.camera} fist=${r.fist}\nBPM=${state.bpm} VOL=${Math.round(state.volume * 100)}%` +
+    `\nraw=${hands ? hands.length : 0} detErr=${tracker.lastErr || ""}` +
     (tracker.fallbackReason ? `\nCPUフォールバック: ${tracker.fallbackReason}` : "");
 
   requestAnimationFrame(loop);

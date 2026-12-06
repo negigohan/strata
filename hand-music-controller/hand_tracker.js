@@ -39,19 +39,22 @@ export async function createRealTracker(videoEl) {
     landmarker = await withTimeout(createLandmarker(vision, "CPU"), INIT_TIMEOUT_MS, "CPU初期化");
   }
   let lastTs = -1;
-  return {
+  const tracker = {
     mode: "camera",
     fallbackReason,
+    lastErr: null,
     detect(tsMs) {
       if (tsMs <= lastTs) return null;
       lastTs = tsMs;
       let res;
       try {
         res = landmarker.detectInVideo(videoEl, tsMs);
-      } catch {
+      } catch (e) {
         // 映像読み込み待ち等でフレームが読めない場合は次フレームを待つ
+        tracker.lastErr = e && e.message ? e.message : String(e);
         return null;
       }
+      tracker.lastErr = null;
       const hands = [];
       for (let i = 0; i < res.landmarks.length; i++) {
         const lm = res.landmarks[i].map((p) => ({ x: 1 - p.x, y: p.y, z: p.z }));
@@ -62,4 +65,5 @@ export async function createRealTracker(videoEl) {
       return hands;
     },
   };
+  return tracker;
 }
