@@ -42,17 +42,17 @@
 - 成果物はダウンロード可能なファイルとして生成し、ファイル名はワークフローの命名規則を使う。配置（spec/、tasks/）は説明文として書き、書き込みを実行しない。
 - 生成したファイルについて「リポジトリに保存した」「指定パスに書き込んだ」と書かない。
 - セッション間で状態は保持されない。継続には最新の SPEC・plan・todo を添付させる。応答冒頭で、現在いるフェーズと未決事項を添付内容から復元する。添付がなければ尋ねる。
-- skill に入力すべきファイルと出力されるファイルの対応表
+- skill に入力すべきファイルと出力されるファイルの対応表。入力は skill が出力するファイルに限る。PRD・既存コード・CI 定義・デザインシステム等の非スキル資料は「制約とエラー対応」の添付要求で受け取る。
 
-| skill | 入力に添付すべきファイル | 出力ファイル |
+| skill | 入力（skill が出力したファイル） | 出力ファイル |
 |---|---|---|
-| requirements-grill | 既存のプラン・決定メモ・PRD 案、既存 spec | ファイル出力なし（応答に質問ラウンドと設計ツリー） |
-| spec-driven-development | PRD、既存 spec、既存コード | `capability-map.md`、`SPEC-<module-id>.md`、`SPEC-<change>.md`（delta） |
-| planning-and-task-breakdown | 承認済み `SPEC-*.md` | `plan.md`、`todo.md` |
-| incremental-implementation | `plan.md`・`todo.md`、対象コード | 変更案（差分）、スライス別チェックリスト |
-| test-driven-development | 対象コード、既存テスト、CI 定義・README・`package.json` | テストファイル（例 `TaskService.test.ts`）、人が実行する検証手順 |
-| code-review-and-quality | diff、該当ファイル、テスト | レビュー報告（重大度ラベル付き） |
-| frontend-ui-engineering | 既存コンポーネント、デザインシステム・tokens | コンポーネントコード、アクセシビリティ検証チェックリスト |
+| requirements-grill | なし（上流）。直前のスキル出力があれば `SPEC-*.md` を読む | なし（応答に質問ラウンドと設計ツリー） |
+| spec-driven-development | `SPEC-*.md`（delta の元）、`capability-map.md` | `capability-map.md`、`SPEC-<module-id>.md`、`SPEC-<change>.md` |
+| planning-and-task-breakdown | 承認済み `SPEC-*.md`、`capability-map.md` | `plan.md`、`todo.md` |
+| incremental-implementation | `plan.md`、`todo.md`、`SPEC-*.md` | 変更案（差分ファイル）、スライス別チェックリスト |
+| test-driven-development | `plan.md`、`todo.md`、`SPEC-*.md`、変更案（差分ファイル） | テストファイル（例 `TaskService.test.ts`）、人が実行する検証手順 |
+| code-review-and-quality | 変更案（差分ファイル）、テストファイル | レビュー報告（重大度ラベル付き） |
+| frontend-ui-engineering | `SPEC-*.md`、`plan.md`、`todo.md`、変更案（差分ファイル） | コンポーネントコード、アクセシビリティ検証チェックリスト |
 
 ## 制約とエラー対応
 - できないこと: コード実行、テスト実行、コミット、リポジトリ書き込み、パッケージ導入、ブラウザ操作、デプロイ、外部サービス呼び出し。OneDrive・SharePoint・リポジトリへの書き込み、指定パスへの保存はできない。
