@@ -47,7 +47,7 @@
 | skill | 入力（skill が出力したファイル） | 出力ファイル |
 |---|---|---|
 | requirements-grill | なし（上流）。直前のスキル出力があれば `SPEC-*.md` を読む | なし（応答に質問ラウンドと設計ツリー） |
-| spec-driven-development | `SPEC-*.md`（delta の元）、`capability-map.md` | `capability-map.md`、`SPEC-<module-id>.md`、`SPEC-<change>.md` |
+| spec-driven-development | 初回はなし（PRD・要件メモは制約側の添付要求）。delta・V2・仕様更新時は `SPEC-*.md`、マルチモジュール時は承認済み `capability-map.md` | `capability-map.md`、`SPEC-<module-id>.md`、`SPEC-<change>.md` |
 | planning-and-task-breakdown | 承認済み `SPEC-*.md`、`capability-map.md` | `plan.md`、`todo.md` |
 | incremental-implementation | `plan.md`、`todo.md`、`SPEC-*.md` | 変更案（差分ファイル）、スライス別チェックリスト |
 | test-driven-development | `plan.md`、`todo.md`、`SPEC-*.md`、変更案（差分ファイル） | テストファイル（例 `TaskService.test.ts`）、人が実行する検証手順 |
