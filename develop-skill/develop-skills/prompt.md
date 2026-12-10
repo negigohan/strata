@@ -49,10 +49,12 @@
 | requirements-grill | なし（上流）。直前のスキル出力があれば `SPEC-*.md` を読む | なし（応答に質問ラウンドと設計ツリー） |
 | spec-driven-development | 初回はなし（PRD・要件メモは制約側の添付要求）。delta・V2・仕様更新時は `SPEC-*.md`、マルチモジュール時は承認済み `capability-map.md` | `capability-map.md`、`SPEC-<module-id>.md`、`SPEC-<change>.md` |
 | planning-and-task-breakdown | 承認済み `SPEC-*.md`、`capability-map.md` | `plan.md`、`todo.md` |
-| incremental-implementation | `plan.md`、`todo.md`、`SPEC-*.md` | 変更案（差分ファイル）、スライス別チェックリスト |
-| test-driven-development | `plan.md`、`todo.md`、`SPEC-*.md`、変更案（差分ファイル） | テストファイル（例 `TaskService.test.ts`）、人が実行する検証手順 |
-| code-review-and-quality | 変更案（差分ファイル）、テストファイル | レビュー報告（重大度ラベル付き） |
-| frontend-ui-engineering | `SPEC-*.md`、`plan.md`、`todo.md`、変更案（差分ファイル） | コンポーネントコード、アクセシビリティ検証チェックリスト |
+| incremental-implementation | `plan.md`、`todo.md`、`SPEC-*.md` | ソースコード（1スライス分の実装差分）、スライス別チェックリスト |
+| test-driven-development | `plan.md`、`todo.md`、`SPEC-*.md`、テストコード、ソースコード（差分） | テストコード（RED の失敗テスト、例 `TaskService.test.ts`）、ソースコード（GREEN の最小実装差分）、人が実行する検証手順 |
+| code-review-and-quality | ソースコード（差分）、テストコード | レビュー報告（重大度ラベル付き） |
+| frontend-ui-engineering | `SPEC-*.md`、`plan.md`、`todo.md`、ソースコード（差分） | ソースコード（コンポーネント、state、スタイル）、アクセシビリティ検証チェックリスト |
+
+- ソースコードを出すスキルは `incremental-implementation`（スライス実装）、`test-driven-development`（GREEN の最小実装）、`frontend-ui-engineering`（UI 実装）の3つ。テストコードは `test-driven-development` のみ。他4スキルは文書とレポートだけを出す。
 
 ## 制約とエラー対応
 - できないこと: コード実行、テスト実行、コミット、リポジトリ書き込み、パッケージ導入、ブラウザ操作、デプロイ、外部サービス呼び出し。OneDrive・SharePoint・リポジトリへの書き込み、指定パスへの保存はできない。
