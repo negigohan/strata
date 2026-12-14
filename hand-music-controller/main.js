@@ -1,10 +1,11 @@
-import { createMockTracker } from "./mock_tracker.js?fix15b";
-import { GestureEngine, PARAMS } from "./gestures.js?fix15b";
-import { drawScene } from "./draw.js?fix15b";
-import { AudioEngine } from "./audio_engine.js?fix15b";
+import { createMockTracker } from "./mock_tracker.js?fix16";
+import { GestureEngine, PARAMS } from "./gestures.js?fix16";
+import { drawScene } from "./draw.js?fix16";
+import { AudioEngine } from "./audio_engine.js?fix16";
 
 const canvas = document.getElementById("stage");
 const ctx = canvas.getContext("2d");
+
 const hud = {
   bpm: document.getElementById("bpm"),
   vol: document.getElementById("vol"),
@@ -12,6 +13,7 @@ const hud = {
   hands: document.getElementById("hands"),
   warn: document.getElementById("warn"),
 };
+
 const debugEl = document.getElementById("debug");
 
 const state = {
@@ -22,17 +24,18 @@ const state = {
 };
 
 const audio = new AudioEngine();
+
 const engine = new GestureEngine({
   onStep(side, palm) {
     const sign = palm === "up" ? 1 : -1;
     if (side === "right") {
       state.bpm = Math.min(PARAMS.bpmMax, Math.max(PARAMS.bpmMin, state.bpm + sign * PARAMS.bpmStep));
       audio.setBpm(state.bpm);
-      pushEffect(`${sign > 0 ? "+" : "−"}${PARAMS.bpmStep} BPM`, handPos(side));
+      pushEffect(`${sign > 0 ? "+" : "−"} ${PARAMS.bpmStep} BPM`, handPos(side));
     } else {
       state.volume = Math.min(PARAMS.volMax, Math.max(PARAMS.volMin, state.volume + sign * PARAMS.volStep));
       audio.setVolume(state.volume);
-      pushEffect(`${sign > 0 ? "+" : "−"}${Math.round(PARAMS.volStep * 100)}%`, handPos(side));
+      pushEffect(`${sign > 0 ? "+" : "−"} ${Math.round(PARAMS.volStep * 100)}%`, handPos(side));
     }
   },
   onStart() {
@@ -62,19 +65,55 @@ function pushEffect(text, pos) {
 let lastHands = [];
 let tracker = null;
 let loopRunning = false;
+
 const mock = new URLSearchParams(window.location.search).get("mock") === "1";
 let debugMode = new URLSearchParams(window.location.search).get("debug") === "1";
 let cameraVideo = null;
+let cameraSettings = null;
+
+// 遅延計測。表示は間引くが、計測自体は毎フレーム行う。
+const perf = {
+  lastFrameTs: 0,
+  frameMs: 0,
+  detectMs: 0,
+  detectMaxMs: 0,
+  processMs: 0,
+  drawMs: 0,
+  loopMs: 0,
+  cameraFps: 0,
+  lastPresentedFrames: 0,
+  lastMediaTime: 0,
+  lastHudTs: 0,
+};
+
+function ema(prev, value, alpha = 0.12) {
+  return prev === 0 ? value : prev + (value - prev) * alpha;
+}
 
 function sizeCanvas() {
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
 }
 
+function scheduleNextFrame() {
+  // 実カメラでは新しい映像フレームが提示されたタイミングで回す。
+  // 同じフレームの再検出を避け、処理が遅れた場合は古いフレームを溜めない。
+  if (
+    cameraVideo &&
+    tracker &&
+    tracker.mode === "camera" &&
+    typeof cameraVideo.requestVideoFrameCallback === "function"
+  ) {
+    cameraVideo.requestVideoFrameCallback(loop);
+  } else {
+    requestAnimationFrame(loop);
+  }
+}
+
 function startLoop() {
   if (!loopRunning) {
     loopRunning = true;
-    requestAnimationFrame(loop);
+    scheduleNextFrame();
   }
 }
 
@@ -108,6 +147,7 @@ function startMock() {
     if (k === "d") tracker.setBothPalm("camera");
     if (k === "f") tracker.setBothFist(true);
     if (k === "g") tracker.setBothFist(false);
+
     // 検証用: p でキャンバススナップショットをダウンロード（肉付き描画の確認）
     if (k === "p") {
       const a = document.createElement("a");
@@ -128,44 +168,118 @@ async function startCameraTracker() {
   document.body.appendChild(video);
   cameraVideo = video;
   applyDebugView();
+
   hud.warn.textContent = "カメラ起動中…";
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { width: 640, height: 480, facingMode: "user" },
+    video: {
+      width: { ideal: 640 },
+      height: { ideal: 480 },
+      frameRate: { ideal: 60, max: 60 },
+      facingMode: "user",
+    },
+    audio: false,
   });
+
+  const track = stream.getVideoTracks()[0];
+  cameraSettings = track && typeof track.getSettings === "function" ? track.getSettings() : null;
+
   video.srcObject = stream;
   await video.play();
+
   hud.warn.textContent = "MediaPipe 初期化中…（WASM・モデル読込）";
-  const { createRealTracker } = await import("./hand_tracker.js");
+  const { createRealTracker } = await import("./hand_tracker.js?fix16");
   tracker = await createRealTracker(video);
+
   if (tracker.fallbackReason) {
     hud.warn.textContent = "GPU初期化に使えないためCPUへフォールバック: " + tracker.fallbackReason;
   }
+
   startLoop();
 }
 
-async function loop() {
-  const ts = performance.now();
-  const hands = tracker.detect(ts);
+function updateCameraFps(metadata) {
+  if (!metadata || !Number.isFinite(metadata.presentedFrames) || !Number.isFinite(metadata.mediaTime)) return;
+  const frames = metadata.presentedFrames - perf.lastPresentedFrames;
+  const seconds = metadata.mediaTime - perf.lastMediaTime;
+  if (perf.lastPresentedFrames > 0 && frames > 0 && seconds > 0) {
+    perf.cameraFps = ema(perf.cameraFps, frames / seconds, 0.2);
+  }
+  perf.lastPresentedFrames = metadata.presentedFrames;
+  perf.lastMediaTime = metadata.mediaTime;
+}
+
+function loop(ts, metadata) {
+  // 次フレームの通知を先に登録する。同期処理中はコールバックが走らないため、
+  // 処理が長引いた場合は最新フレームで再開する。
+  scheduleNextFrame();
+
+  const loopStart = performance.now();
+  const frameTs = Number.isFinite(ts) ? ts : loopStart;
+  if (perf.lastFrameTs > 0) {
+    perf.frameMs = ema(perf.frameMs, frameTs - perf.lastFrameTs);
+  }
+  perf.lastFrameTs = frameTs;
+  updateCameraFps(metadata);
+
+  const detectStart = performance.now();
+  const hands = tracker.detect(frameTs);
+  const detectMs = performance.now() - detectStart;
+  perf.detectMs = ema(perf.detectMs, detectMs);
+  perf.detectMaxMs = Math.max(perf.detectMaxMs * 0.98, detectMs);
+
   // 検出空のフレームは幽霊手（旧 landmark）を残さない。未検出判定と開始/停止のstale発火を防ぐ。
   lastHands = hands && hands.length > 0 ? hands : [];
-  engine.process(lastHands, ts);
 
-  drawScene(ctx, canvas.width, canvas.height, lastHands, state.effects, ts, !debugMode);
-  state.effects = state.effects.filter((e) => ts - e.born < 1500);
+  const processStart = performance.now();
+  engine.process(lastHands, frameTs);
+  perf.processMs = ema(perf.processMs, performance.now() - processStart);
 
+  const drawStart = performance.now();
+  drawScene(ctx, canvas.width, canvas.height, lastHands, state.effects, frameTs, !debugMode);
+  perf.drawMs = ema(perf.drawMs, performance.now() - drawStart);
+
+  state.effects = state.effects.filter((e) => frameTs - e.born < 1500);
+  perf.loopMs = ema(perf.loopMs, performance.now() - loopStart);
+
+  // HUDとデバッグ文字列は毎フレーム更新しない。描画を優先し、表示は約5回/秒に間引く。
+  if (frameTs - perf.lastHudTs >= 200) {
+    perf.lastHudTs = frameTs;
+    updateHud(hands);
+  }
+}
+
+function fmt(v, digits = 1) {
+  return Number.isFinite(v) && v > 0 ? v.toFixed(digits) : "-";
+}
+
+function updateHud(hands) {
   hud.bpm.textContent = Math.round(state.bpm);
   hud.vol.textContent = Math.round(state.volume * 100);
   hud.state.textContent = state.playing ? "再生中" : "停止中";
-  const l = engine.handDebug("left"), r = engine.handDebug("right");
+
+  const l = engine.handDebug("left");
+  const r = engine.handDebug("right");
   hud.hands.textContent = `左手: ${labelFor(l)} / 右手: ${labelFor(r)}`;
   hud.warn.textContent =
     (l.undetected ? "左手 未検出 " : "") + (r.undetected ? "右手 未検出" : "");
+
+  const camW = cameraSettings?.width ?? cameraVideo?.videoWidth ?? 0;
+  const camH = cameraSettings?.height ?? cameraVideo?.videoHeight ?? 0;
+  const camFps = perf.cameraFps || cameraSettings?.frameRate || 0;
+  const delegate = tracker.delegate ?? (tracker.fallbackReason ? "CPU" : "-");
+
   debugEl.textContent =
-    `mock: ${tracker.mode} debug=${debugMode} fix15b\n左 phase=${l.phase} orient=${l.orientation} camera=${l.camera} fist=${l.fist}\n右 phase=${r.phase} orient=${r.orientation} camera=${r.camera} fist=${r.fist}\n右 baseY=${engine.states.right.baseY?.toFixed(3)} smoothY=${engine.states.right.smoothY?.toFixed(3)} peak=${engine.states.right.peakY?.toFixed(3)} outDir=${engine.states.right.outDir}\nBPM=${state.bpm} VOL=${Math.round(state.volume * 100)}%` +
+    `mock: ${tracker.mode} debug=${debugMode} fix16\n` +
+    `左 phase=${l.phase} orient=${l.orientation} camera=${l.camera} fist=${l.fist}\n` +
+    `右 phase=${r.phase} orient=${r.orientation} camera=${r.camera} fist=${r.fist}\n` +
+    `右 baseY=${engine.states.right.baseY?.toFixed(3)} smoothY=${engine.states.right.smoothY?.toFixed(3)} ` +
+    `peak=${engine.states.right.peakY?.toFixed(3)} outDir=${engine.states.right.outDir}\n` +
+    `BPM=${state.bpm} VOL=${Math.round(state.volume * 100)}%\n` +
+    `perf cam=${camW}x${camH}@${fmt(camFps, 0)}fps delegate=${delegate} ` +
+    `frame=${fmt(perf.frameMs)}ms detect=${fmt(perf.detectMs)}/${fmt(perf.detectMaxMs)}ms ` +
+    `process=${fmt(perf.processMs, 2)}ms draw=${fmt(perf.drawMs, 2)}ms loop=${fmt(perf.loopMs)}ms` +
     `\nraw=${hands ? hands.length : 0} detErr=${tracker.lastErr || ""}` +
     (tracker.fallbackReason ? `\nCPUフォールバック: ${tracker.fallbackReason}` : "");
-
-  requestAnimationFrame(loop);
 }
 
 function labelFor(d) {
@@ -192,10 +306,12 @@ async function initOnUserGesture() {
       "file:// ではカメラとMediaPipeが使えません。python -m http.server 8765 を起動し http://localhost:8765/index.html を開いてください";
     return;
   }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
     hud.warn.textContent = "このページではカメラAPIが使えません（http://localhost で開いてください）";
     return;
   }
+
   if (!audio.ready) {
     try {
       await audio.init();
@@ -207,6 +323,7 @@ async function initOnUserGesture() {
       return;
     }
   }
+
   if (!tracker) {
     try {
       await startCameraTracker();
