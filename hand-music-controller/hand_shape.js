@@ -77,15 +77,18 @@ export function isFist(lm, worldLm = null) {
 }
 
 // 表・裏は掌法線の角度では判定しない。
-// 指が開いていて、親指がその手の左右と同じ側にあれば表、反対側なら裏。
+// 親指がその手の左右と同じ側にあれば表、反対側なら裏。
 // 例: 右手は親指が掌中心より右なら表、左なら裏。左手はその逆。
+// 停止用の拳は、実際の指揮のように裏の状態で握った時だけ数える。
+// 表の状態では指が閉じて見えても拳とは判定しない（誤判定防止）。
 export function handFace(side, lm, worldLm = null) {
-  if (isFist(lm, worldLm)) return "fist";
   const palmCenterX = (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5;
   const thumbDx = lm[4].x - palmCenterX;
   if (thumbDx === 0) return null;
   const thumbOnRight = thumbDx > 0;
-  return (side === "right") === thumbOnRight ? "front" : "back";
+  const face = (side === "right") === thumbOnRight ? "front" : "back";
+  if (face === "back" && isFist(lm, worldLm)) return "fist";
+  return face;
 }
 
 export function wrist(lm) { return lm[0]; }

@@ -1,4 +1,4 @@
-import { fistMetrics, handFace, wrist } from "./hand_shape.js?fix19";
+import { fistMetrics, handFace, wrist } from "./hand_shape.js?fix20";
 
 const PARAMS = {
   amplitude: 0.03,      // 画面高さの 3.0% を片側振幅
@@ -37,7 +37,7 @@ export class GestureEngine {
   constructor(hooks) {
     this.hooks = hooks; // { onStep(side, palm), onStart(), onStop() }
     this.states = { left: newHandState(), right: newHandState() };
-    this.startArmedAt = 0;
+    this.playing = false; // 停止中は往復してもテンポ・音量を変えない
   }
 
   process(hands, ts) {
@@ -101,7 +101,7 @@ export class GestureEngine {
         const palm = p0 === "front" || p0 === "back" ? p0 : p1;
         const faceOk = palm === "front" || palm === "back";
         const faceConsistent = !faceOk || p0 === p1 || !(p0 === "front" || p0 === "back") || !(p1 === "front" || p1 === "back");
-        if (span >= PARAMS.minCycleMs && span <= PARAMS.maxCycleMs &&
+        if (this.playing && span >= PARAMS.minCycleMs && span <= PARAMS.maxCycleMs &&
             faceOk && faceConsistent && ts - st.lastFire >= PARAMS.fireIntervalMs) {
           st.lastFire = ts;
           this.hooks.onStep(side, palm);
@@ -124,8 +124,14 @@ export class GestureEngine {
     const faceR = handFace("right", bySide.right.landmarks, bySide.right.worldLandmarks);
     const bothFront = faceL === "front" && faceR === "front";
     const bothFist = faceL === "fist" && faceR === "fist";
-    if (bothFront) this.hooks.onStart();
-    if (bothFist) this.hooks.onStop();
+    if (bothFront) {
+      this.playing = true;
+      this.hooks.onStart();
+    }
+    if (bothFist) {
+      this.playing = false;
+      this.hooks.onStop();
+    }
   }
 
   handDebug(side) {
