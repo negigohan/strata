@@ -1,8 +1,7 @@
-import { fistMetrics, handFace } from "./hand_shape.js?fix29";
+import { fistMetrics, handFace } from "./hand_shape.js?fix30";
 
 const PARAMS = {
-  amplitude: 0.05,      // 裏は画面高さの 5.0%
-  frontAmplitude: 0.035, // 表のアップは親指と四本指が隠れて指先位置が小さく出るため緩める
+  amplitude: 0.035,     // 表・裏とも画面高さの 3.5%
   minCycleMs: 120,
   maxCycleMs: 1600, // 大きな振りはゆっくりでも拾う
   fireIntervalMs: 150,
@@ -74,11 +73,9 @@ export class GestureEngine {
     const tipY = (lm[8].y + lm[12].y + lm[16].y + lm[20].y) / 4;
     // 表・裏・拳は、指の開閉と親指位置だけで判定する。掌法線の角度は使わない。
     st.orientation = handFace(side, hand.landmarks, hand.worldLandmarks);
-    // 表のアップでは指先が隠れて位置が不安定なため、掌の動きを重く見る。
-    const tipWeight = st.orientation === "front" ? 0.45 : 0.6;
-    const y = palmY * (1 - tipWeight) + tipY * tipWeight;
-    const smoothFactor = st.orientation === "front" ? 0.85 : 0.65;
-    st.smoothY = st.smoothY === null ? y : st.smoothY + smoothFactor * (y - st.smoothY);
+    // 指先が隠れる姿勢でも掌は追えるため、掌の動きを少し重く見る。
+    const y = palmY * 0.55 + tipY * 0.45;
+    st.smoothY = st.smoothY === null ? y : st.smoothY + 0.85 * (y - st.smoothY);
     st.fist = st.orientation === "fist";
     st.fistMetrics = fistMetrics(hand.landmarks, hand.worldLandmarks);
     if (st.baseY === null) st.baseY = st.smoothY;
@@ -108,10 +105,8 @@ export class GestureEngine {
           (st.orientation === "front" || st.orientation === "back")) {
         st.idleFace = st.orientation;
       }
-      const face0 = st.idleFace || st.orientation;
-      const amp = face0 === "front" ? PARAMS.frontAmplitude : PARAMS.amplitude;
-      if (Math.abs(dy) >= amp) {
-        const face = face0;
+      if (Math.abs(dy) >= PARAMS.amplitude) {
+        const face = st.idleFace || st.orientation;
         const dir = Math.sign(dy); // y は下向きに増える。-1=下から上、+1=上から下
         // 表は下から上へ振った時、裏は上から下へ振った時だけ判定する。
         const dirOk = (face === "front" && dir < 0) || (face === "back" && dir > 0);
