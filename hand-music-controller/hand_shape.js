@@ -100,9 +100,14 @@ export function handFace(side, lm, worldLm = null) {
   // 倒しても位置が変わらない付け根（CMC/MCP）を重く見る。
   const thumbBaseX = (lm[1].x + lm[2].x) / 2;
   const thumbDx = 2 * (thumbBaseX - palmCenterX) + (lm[4].x - palmCenterX);
-  if (thumbDx === 0) return null;
-  const thumbOnRight = thumbDx > 0;
-  const face = (side === "right") === thumbOnRight ? "front" : "back";
+  const handWidth = Math.max(Math.abs(lm[17].x - lm[5].x), 1e-6);
+  const thumbScore = (side === "right" ? thumbDx : -thumbDx) / handWidth;
+  // 親指位置だけだと、手を少し回しただけで実際より早く表・裏が入れ替わる。
+  // 掌が上を向いていれば表、下を向いていれば裏という向きも加える。
+  const normal = palmNormal(worldLm || lm);
+  const faceScore = thumbScore - normal.y * 1.5;
+  if (faceScore === 0) return null;
+  const face = faceScore > 0 ? "front" : "back";
   if (face === "back" && isFist(lm, worldLm)) return "fist";
   return face;
 }

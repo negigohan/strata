@@ -1,4 +1,4 @@
-import { handFace, palmNormal } from "./hand_shape.js?fix30";
+import { handFace, palmNormal } from "./hand_shape.js?fix31";
 
 // 肉付き手のアニメーション（奥行き対応版）
 //
@@ -52,7 +52,7 @@ function zOf(p) {
 // 奥（z大）ほど小さく、手前（z小）ほど大きく見せる。
 function depthScale(z, refZ, handSize) {
   const ratio = (z - refZ) / Math.max(handSize, 1e-6);
-  return clamp(1 - 0.28 * ratio, 0.55, 1.35);
+  return clamp(1 - 0.18 * ratio, 0.7, 1.25);
 }
 
 function palmPath(ctx, lm, W, H) {

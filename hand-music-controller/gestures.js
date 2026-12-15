@@ -1,4 +1,4 @@
-import { fistMetrics, handFace } from "./hand_shape.js?fix30";
+import { fistMetrics, handFace } from "./hand_shape.js?fix31";
 
 const PARAMS = {
   amplitude: 0.035,     // 表・裏とも画面高さの 3.5%
