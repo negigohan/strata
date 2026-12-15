@@ -1,7 +1,7 @@
-import { createMockTracker } from "./mock_tracker.js?fix17";
-import { GestureEngine, PARAMS } from "./gestures.js?fix17";
-import { drawScene } from "./draw.js?fix17";
-import { AudioEngine } from "./audio_engine.js?fix17";
+import { createMockTracker } from "./mock_tracker.js?fix18";
+import { GestureEngine, PARAMS } from "./gestures.js?fix18";
+import { drawScene } from "./draw.js?fix18";
+import { AudioEngine } from "./audio_engine.js?fix18";
 
 const canvas = document.getElementById("stage");
 const ctx = canvas.getContext("2d");
@@ -63,6 +63,10 @@ function pushEffect(text, pos) {
 }
 
 let lastHands = [];
+// 描画専用の保持。激しい動きで検出が一瞬途切れてもアニメーションを消さない。
+// ジェスチャー判定には使わないので、開始・停止が古い手で発火することはない。
+const DRAW_HOLD_MS = 180;
+const drawHold = { left: null, right: null };
 let tracker = null;
 let loopRunning = false;
 
@@ -187,7 +191,7 @@ async function startCameraTracker() {
   await video.play();
 
   hud.warn.textContent = "MediaPipe 初期化中…（WASM・モデル読込）";
-  const { createRealTracker } = await import("./hand_tracker.js?fix17");
+  const { createRealTracker } = await import("./hand_tracker.js?fix18");
   tracker = await createRealTracker(video);
 
   if (tracker.fallbackReason) {
@@ -206,6 +210,38 @@ function updateCameraFps(metadata) {
   }
   perf.lastPresentedFrames = metadata.presentedFrames;
   perf.lastMediaTime = metadata.mediaTime;
+}
+
+function handsForDraw(hands, ts) {
+  const seen = new Set();
+  const out = [];
+  for (const hand of hands) {
+    seen.add(hand.side);
+    const prev = drawHold[hand.side];
+    let vx = 0;
+    let vy = 0;
+    if (prev && ts > prev.ts && ts - prev.ts <= DRAW_HOLD_MS) {
+      const dt = (ts - prev.ts) / 1000;
+      vx = (hand.landmarks[0].x - prev.hand.landmarks[0].x) / dt;
+      vy = (hand.landmarks[0].y - prev.hand.landmarks[0].y) / dt;
+    }
+    drawHold[hand.side] = { hand, ts, vx, vy };
+    out.push(hand);
+  }
+  for (const side of ["left", "right"]) {
+    if (seen.has(side)) continue;
+    const held = drawHold[side];
+    if (!held || ts - held.ts > DRAW_HOLD_MS) continue;
+    const dt = (ts - held.ts) / 1000;
+    const dx = Math.max(-0.08, Math.min(0.08, held.vx * dt));
+    const dy = Math.max(-0.08, Math.min(0.08, held.vy * dt));
+    out.push({
+      ...held.hand,
+      stale: true,
+      landmarks: held.hand.landmarks.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy })),
+    });
+  }
+  return out;
 }
 
 function loop(ts, metadata) {
@@ -227,7 +263,7 @@ function loop(ts, metadata) {
   perf.detectMs = ema(perf.detectMs, detectMs);
   perf.detectMaxMs = Math.max(perf.detectMaxMs * 0.98, detectMs);
 
-  // 検出空のフレームは幽霊手（旧 landmark）を残さない。未検出判定と開始/停止のstale発火を防ぐ。
+  // 判定には今フレームの検出だけを使う。検出空で開始・停止がstale発火しない。
   lastHands = hands && hands.length > 0 ? hands : [];
 
   const processStart = performance.now();
@@ -235,7 +271,7 @@ function loop(ts, metadata) {
   perf.processMs = ema(perf.processMs, performance.now() - processStart);
 
   const drawStart = performance.now();
-  drawScene(ctx, canvas.width, canvas.height, lastHands, state.effects, frameTs, !debugMode);
+  drawScene(ctx, canvas.width, canvas.height, handsForDraw(lastHands, frameTs), state.effects, frameTs, !debugMode);
   perf.drawMs = ema(perf.drawMs, performance.now() - drawStart);
 
   state.effects = state.effects.filter((e) => frameTs - e.born < 1500);
@@ -269,7 +305,7 @@ function updateHud(hands) {
   const delegate = tracker.delegate ?? (tracker.fallbackReason ? "CPU" : "-");
 
   debugEl.textContent =
-    `mock: ${tracker.mode} debug=${debugMode} fix17\n` +
+    `mock: ${tracker.mode} debug=${debugMode} fix18\n` +
     `左 phase=${l.phase} orient=${l.orientation} fist=${l.fist}\n` +
     `右 phase=${r.phase} orient=${r.orientation} fist=${r.fist}\n` +
     `右 baseY=${engine.states.right.baseY?.toFixed(3)} smoothY=${engine.states.right.smoothY?.toFixed(3)} ` +

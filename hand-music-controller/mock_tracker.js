@@ -52,14 +52,31 @@ export function makeSkeleton(hand, scale) {
     const Lm = MCP_L[i];
     const fold = Math.pow(tf, t); // 指先ほどたたまれる
     const along = Lm + (L - Lm) * fold;
-    const palmOff = (L - Lm) * (1 - fold) * 0.3; // たたまれた分は掌側へ寄る
+    // 拳では指先が掌側へ大きく回り込む。関節の屈曲として表す。
+    const palmOff = (L - Lm) * (1 - fold) * 0.9 + z;
     const xEff = x * (0.1 + 0.9 * fold); // こぶしでは指先が掌中心へ収束
-    const zEff = z + palmOff;
+    const zEff = palmOff;
     pts[i] = {
       x: hand.x + sx * xEff * scale,
       y: hand.y + (along * fy + zEff * py) * scale,
       z: (along * fz + zEff * pz) * scale,
     };
+  }
+  // 四指は関節ごとに曲げる。拳判定（指の伸展率）が実カメラに近い値になる。
+  for (const chain of [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]]) {
+    let pos = { ...pts[chain[0]] };
+    let angle = 0;
+    const bends = [1.35, 1.75, 1.2]; // MCP・PIP・DIP の屈曲量（rad、curl=1時）
+    for (let i = 1; i < chain.length; i++) {
+      angle += bends[i - 1] * hand.curl;
+      const segLen = (CANON[chain[i]][1] - CANON[chain[i - 1]][1]) * scale;
+      pos = {
+        x: pos.x + sx * (CANON[chain[i]][0] - CANON[chain[i - 1]][0]) * scale,
+        y: pos.y + (Math.cos(angle) * fy + Math.sin(angle) * py) * segLen,
+        z: pos.z + (Math.cos(angle) * fz + Math.sin(angle) * pz) * segLen,
+      };
+      pts[chain[i]] = { ...pos };
+    }
   }
   return pts;
 }
@@ -86,10 +103,10 @@ export function createMockTracker() {
           hands[anim.side].y = anim.startY - anim.amplitude * half;
         }
       }
-      return [
-        { side: "left", landmarks: makeSkeleton(hands.left, scale) },
-        { side: "right", landmarks: makeSkeleton(hands.right, scale) },
-      ];
+      return ["left", "right"].map((side) => {
+        const landmarks = makeSkeleton(hands[side], scale);
+        return { side, landmarks, worldLandmarks: landmarks };
+      });
     },
     triggerGesture(side, palm) {
       hands[side].palm = palm;

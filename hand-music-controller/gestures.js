@@ -1,10 +1,10 @@
-import { handFace, wrist } from "./hand_shape.js?fix17";
+import { handFace, wrist } from "./hand_shape.js?fix18";
 
 const PARAMS = {
-  amplitude: 0.05,      // 画面高さの 5% を片側振幅
-  minCycleMs: 200,
+  amplitude: 0.018,     // 画面高さの 1.8% を片側振幅（細かい往復でも反応する）
+  minCycleMs: 120,
   maxCycleMs: 1000,
-  fireIntervalMs: 250,
+  fireIntervalMs: 150,
   bpmStep: 10,
   volStep: 0.10,
   bpmMin: 60,
@@ -62,9 +62,9 @@ export class GestureEngine {
   updateHand(side, hand, ts) {
     const st = this.states[side];
     const y = wrist(hand.landmarks).y;
-    st.smoothY = st.smoothY === null ? y : st.smoothY + 0.35 * (y - st.smoothY);
+    st.smoothY = st.smoothY === null ? y : st.smoothY + 0.65 * (y - st.smoothY);
     // 表・裏・拳は、指の開閉と親指位置だけで判定する。掌法線の角度は使わない。
-    st.orientation = handFace(side, hand.landmarks);
+    st.orientation = handFace(side, hand.landmarks, hand.worldLandmarks);
     st.fist = st.orientation === "fist";
     if (st.baseY === null) st.baseY = st.smoothY;
 
@@ -75,8 +75,8 @@ export class GestureEngine {
     }
     // 基準追従は「ドリフト吸収」専用。振幅の半分を超えた移動は意図的な往復なので追わない。
     // (60fps では追従が振幅判定を打ち消して発火しない。実カメラ 30fps でも同様。)
-    if (st.phase === "idle" && Math.abs(st.smoothY - st.baseY) < PARAMS.amplitude / 2) {
-      st.baseY += 0.04 * (st.smoothY - st.baseY);
+    if (st.phase === "idle" && Math.abs(st.smoothY - st.baseY) < PARAMS.amplitude * 0.35) {
+      st.baseY += 0.025 * (st.smoothY - st.baseY);
     }
 
     if (st.phase === "idle") {
@@ -95,13 +95,17 @@ export class GestureEngine {
       const span = ts - st.cycleStart;
       if (back >= PARAMS.amplitude) {
         const p0 = st.outPalm, p1 = st.orientation; // 往復開始時と終了時の表・裏
+        // 往復の途中で一瞬だけ拳・判別不能になっても、表・裏が取れた側を採用する。
+        const palm = p0 === "front" || p0 === "back" ? p0 : p1;
+        const faceOk = palm === "front" || palm === "back";
+        const faceConsistent = !faceOk || p0 === p1 || !(p0 === "front" || p0 === "back") || !(p1 === "front" || p1 === "back");
         if (span >= PARAMS.minCycleMs && span <= PARAMS.maxCycleMs &&
-            p0 && p1 && p0 === p1 && ts - st.lastFire >= PARAMS.fireIntervalMs) {
+            faceOk && faceConsistent && ts - st.lastFire >= PARAMS.fireIntervalMs) {
           st.lastFire = ts;
-          this.hooks.onStep(side, p0);
+          this.hooks.onStep(side, palm);
         }
         st.phase = "idle";
-        st.settleUntil = ts + 400;
+        st.settleUntil = ts + 180;
         st.baseY = st.smoothY;
       } else if (span > PARAMS.maxCycleMs) {
         st.phase = "idle";
@@ -114,8 +118,8 @@ export class GestureEngine {
     const bySide = {};
     for (const h of hands) bySide[h.side] = h;
     if (!bySide.left || !bySide.right) return;
-    const faceL = handFace("left", bySide.left.landmarks);
-    const faceR = handFace("right", bySide.right.landmarks);
+    const faceL = handFace("left", bySide.left.landmarks, bySide.left.worldLandmarks);
+    const faceR = handFace("right", bySide.right.landmarks, bySide.right.worldLandmarks);
     const bothFront = faceL === "front" && faceR === "front";
     const bothFist = faceL === "fist" && faceR === "fist";
     if (bothFront) this.hooks.onStart();

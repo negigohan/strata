@@ -1,4 +1,4 @@
-import { handFace, palmNormal } from "./hand_shape.js?fix17";
+import { handFace, palmNormal } from "./hand_shape.js?fix18";
 
 // 肉付き手のアニメーション（奥行き対応版）
 //
@@ -113,7 +113,7 @@ function drawFleshHand(ctx, W, H, hand) {
   const lm = hand.landmarks;
   if (!lm || lm.length < 21) return;
 
-  const state = handFace(hand.side, lm); // front / back / fist / null
+  const state = handFace(hand.side, lm, hand.worldLandmarks); // front / back / fist / null
   const fist = state === "fist";
   const normal = palmNormal(lm); // 爪・掌紋など、見えている面の描画だけに使う
   const base = BASE_BY_STATE[state] ?? BASE_BY_STATE.none;
@@ -172,6 +172,7 @@ function drawFleshHand(ctx, W, H, hand) {
   parts.sort((a, b) => b.z - a.z);
 
   ctx.save();
+  if (hand.stale) ctx.globalAlpha = 0.65; // 検出が一瞬途切れた間の保持表示
   for (const part of parts) {
     const scale = depthScale(part.z, palmZ, handSize);
     if (part.kind === "segment") {

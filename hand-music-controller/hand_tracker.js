@@ -29,6 +29,10 @@ function createLandmarker(vision, delegate) {
     baseOptions: { modelAssetPath: "assets/models/hand_landmarker.task", delegate },
     runningMode: "VIDEO",
     numHands: 2,
+    // 激しい動きで一瞬検出が途切れにくいよう、既定より少し緩める。
+    minHandDetectionConfidence: 0.35,
+    minHandPresenceConfidence: 0.35,
+    minTrackingConfidence: 0.35,
   });
 }
 
@@ -76,7 +80,9 @@ export async function createRealTracker(videoEl) {
       for (let i = 0; i < res.landmarks.length; i++) {
         // 鏡像空間: x を反転し、奥行 z も反転（「画面へ指す」＝「画面奥へ指す」表示）
         const lm = res.landmarks[i].map((p) => ({ x: 1 - p.x, y: p.y, z: -p.z }));
-        hands.push({ landmarks: lm, label: res.handedness[i][0].label });
+        // 拳判定は向きに依存しないよう、実寸に近い3D座標も保持する。
+        const worldLandmarks = res.worldLandmarks?.[i]?.map((p) => ({ x: p.x, y: p.y, z: p.z }));
+        hands.push({ landmarks: lm, worldLandmarks, label: res.handedness[i][0].label });
       }
 
       if (hands.length === 2) {

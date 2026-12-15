@@ -34,25 +34,33 @@ export function palmNormal(lm) {
   return { x: nx * s, y: ny * s, z: nz * s };
 }
 
-// 指の開閉だけを見る指標。指先が middle MCP から離れているほど大きい。
-export function fingerOpenRatio(lm) {
-  const handSize = len(sub(lm[9], lm[0]));
-  const tips = [8, 12, 16, 20];
+// 指の開閉だけを見る指標。各指について、付け根から指先までの直線距離を
+// 関節をたどった長さで割る。伸びていれば1に近く、握れば小さくなる。
+// 画像上の距離と違い、手の甲・手のひらのどちらをカメラへ向けても変わりにくい。
+const FINGER_CHAINS = [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]];
+
+export function fingerExtensionRatio(lm) {
   let sum = 0;
-  for (const t of tips) sum += len(sub(lm[t], lm[9]));
-  return sum / tips.length / handSize;
+  for (const [mcp, pip, dip, tip] of FINGER_CHAINS) {
+    const straight = len(sub(lm[tip], lm[mcp]));
+    const alongJoints =
+      len(sub(lm[pip], lm[mcp])) + len(sub(lm[dip], lm[pip])) + len(sub(lm[tip], lm[dip]));
+    sum += straight / Math.max(alongJoints, 1e-9);
+  }
+  return sum / FINGER_CHAINS.length;
 }
 
 // 拳は向きを見ず、指が閉じているかだけで判定する。
-export function isFist(lm) {
-  return fingerOpenRatio(lm) < 0.55;
+// worldLandmarks があれば実寸に近い3D座標を使い、無ければ画像landmarksで代用する。
+export function isFist(lm, worldLm = null) {
+  return fingerExtensionRatio(worldLm || lm) < 0.75;
 }
 
 // 表・裏は掌法線の角度では判定しない。
 // 指が開いていて、親指がその手の左右と同じ側にあれば表、反対側なら裏。
 // 例: 右手は親指が掌中心より右なら表、左なら裏。左手はその逆。
-export function handFace(side, lm) {
-  if (isFist(lm)) return "fist";
+export function handFace(side, lm, worldLm = null) {
+  if (isFist(lm, worldLm)) return "fist";
   const palmCenterX = (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5;
   const thumbDx = lm[4].x - palmCenterX;
   if (thumbDx === 0) return null;
