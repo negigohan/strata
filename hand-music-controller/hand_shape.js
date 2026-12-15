@@ -59,22 +59,33 @@ export function fingertipPalmRatio(lm) {
   return sum / tips.length / handSize;
 }
 
+function len2(a, b) {
+  return Math.hypot(ASPECT * (a.x - b.x), a.y - b.y);
+}
+
 export function fistMetrics(lm, worldLm = null) {
   const src = worldLm || lm;
   return {
     extension: fingerExtensionRatio(src),
     fingertipPalm: fingertipPalmRatio(src),
+    // 画像上の指の開き具合。開いた手は指先が付け根より広がり、拳は集まる。
+    fingertipSpread: len2(lm[8], lm[20]) / Math.max(len2(lm[5], lm[17]), 1e-9),
+    // 親指先端と人差し指付け根の距離。拳では親指が指の前へ寄る。
+    thumbTuck: len2(lm[4], lm[5]) / Math.max(len2(lm[9], lm[0]), 1e-9),
   };
 }
 
 // 拳は向きを見ず、指が閉じているかだけで判定する。
 // 伸展率だけだと、手の甲をカメラへ向けた拳（指先が隠れて伸びて推定される）を
 // 見逃し、逆に開いた指が短縮して見える姿勢を拳と誤判定する。
-// 裏で開いた手は指が奥へ伸びて短縮して見え、ext=0.7 / tip=0.4 程度でも
-// 拳と誤判定された。そのため「強く曲がっている」場合だけを拳とする。
+// ext / tip だけでは、裏で開いた手（ext=0.7 / tip=0.4）と
+// 手の甲を見せた拳（ext が高く推定される）が重なって分離できない。
+// そのため、指先が集まっているか親指が寄っている場合だけ拳とする。
 export function isFist(lm, worldLm = null) {
-  const { extension, fingertipPalm } = fistMetrics(lm, worldLm);
-  return extension < 0.6 || (extension < 0.7 && fingertipPalm < 0.35);
+  const { extension, fingertipPalm, fingertipSpread, thumbTuck } = fistMetrics(lm, worldLm);
+  if (extension < 0.6) return true;
+  const gathered = fingertipSpread < 1.05 || thumbTuck < 0.35;
+  return extension < 0.85 && fingertipPalm < 0.72 && gathered;
 }
 
 // 表・裏は掌法線の角度では判定しない。

@@ -71,12 +71,21 @@ export function makeSkeleton(hand, scale) {
       angle += bends[i - 1] * hand.curl;
       const segLen = (CANON[chain[i]][1] - CANON[chain[i - 1]][1]) * scale;
       pos = {
-        x: pos.x + sx * (CANON[chain[i]][0] - CANON[chain[i - 1]][0]) * scale,
+        x: pos.x + sx * (CANON[chain[i]][0] - CANON[chain[i - 1]][0]) * scale * (1 - 0.45 * hand.curl),
         y: pos.y + (Math.cos(angle) * fy + Math.sin(angle) * py) * segLen,
         z: pos.z + (Math.cos(angle) * fz + Math.sin(angle) * pz) * segLen,
       };
       pts[chain[i]] = { ...pos };
     }
+  }
+  // 拳では親指先端が人差し指付け根へ寄る。
+  for (const i of [2, 3, 4]) {
+    const t = hand.curl * 0.55 * (i - 1) / 3;
+    pts[i] = {
+      x: pts[i].x + (pts[5].x - pts[i].x) * t,
+      y: pts[i].y + (pts[5].y - pts[i].y) * t,
+      z: pts[i].z + (pts[5].z - pts[i].z) * t,
+    };
   }
   return pts;
 }

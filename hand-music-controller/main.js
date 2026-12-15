@@ -1,7 +1,7 @@
-import { createMockTracker } from "./mock_tracker.js?fix22";
-import { GestureEngine, PARAMS } from "./gestures.js?fix22";
-import { drawScene } from "./draw.js?fix22";
-import { AudioEngine } from "./audio_engine.js?fix22";
+import { createMockTracker } from "./mock_tracker.js?fix23";
+import { GestureEngine, PARAMS } from "./gestures.js?fix23";
+import { drawScene } from "./draw.js?fix23";
+import { AudioEngine } from "./audio_engine.js?fix23";
 
 const canvas = document.getElementById("stage");
 const ctx = canvas.getContext("2d");
@@ -192,7 +192,7 @@ async function startCameraTracker() {
   await video.play();
 
   hud.warn.textContent = "MediaPipe 初期化中…（WASM・モデル読込）";
-  const { createRealTracker } = await import("./hand_tracker.js?fix22");
+  const { createRealTracker } = await import("./hand_tracker.js?fix23");
   tracker = await createRealTracker(video);
 
   if (tracker.fallbackReason) {
@@ -306,9 +306,9 @@ function updateHud(hands) {
   const delegate = tracker.delegate ?? (tracker.fallbackReason ? "CPU" : "-");
 
   debugEl.textContent =
-    `mock: ${tracker.mode} debug=${debugMode} fix22\n` +
-    `左 phase=${l.phase} orient=${l.orientation} fist=${l.fist} ext=${fmt(l.fistMetrics?.extension, 2)} tip=${fmt(l.fistMetrics?.fingertipPalm, 2)}\n` +
-    `右 phase=${r.phase} orient=${r.orientation} fist=${r.fist} ext=${fmt(r.fistMetrics?.extension, 2)} tip=${fmt(r.fistMetrics?.fingertipPalm, 2)}\n` +
+    `mock: ${tracker.mode} debug=${debugMode} fix23\n` +
+    `左 phase=${l.phase} orient=${l.orientation} fist=${l.fist} ext=${fmt(l.fistMetrics?.extension, 2)} tip=${fmt(l.fistMetrics?.fingertipPalm, 2)} spr=${fmt(l.fistMetrics?.fingertipSpread, 2)} thu=${fmt(l.fistMetrics?.thumbTuck, 2)}\n` +
+    `右 phase=${r.phase} orient=${r.orientation} fist=${r.fist} ext=${fmt(r.fistMetrics?.extension, 2)} tip=${fmt(r.fistMetrics?.fingertipPalm, 2)} spr=${fmt(r.fistMetrics?.fingertipSpread, 2)} thu=${fmt(r.fistMetrics?.thumbTuck, 2)}\n` +
     `右 baseY=${engine.states.right.baseY?.toFixed(3)} smoothY=${engine.states.right.smoothY?.toFixed(3)} ` +
     `peak=${engine.states.right.peakY?.toFixed(3)} outDir=${engine.states.right.outDir}\n` +
     `BPM=${state.bpm} VOL=${Math.round(state.volume * 100)}%\n` +
