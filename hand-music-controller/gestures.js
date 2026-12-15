@@ -1,4 +1,4 @@
-import { fistMetrics, handFace } from "./hand_shape.js?fix23";
+import { fistMetrics, handFace } from "./hand_shape.js?fix24";
 
 const PARAMS = {
   amplitude: 0.05,      // 画面高さの 5.0% を片側振幅（指の振りで見るため最初の値に戻した）
@@ -97,11 +97,20 @@ export class GestureEngine {
         st.idleFace = st.orientation;
       }
       if (Math.abs(dy) >= PARAMS.amplitude) {
-        st.phase = "out";
-        st.outDir = Math.sign(dy);
-        st.peakY = st.smoothY;
-        st.cycleStart = ts;
-        st.outPalm = st.idleFace || st.orientation;
+        const face = st.idleFace || st.orientation;
+        const dir = Math.sign(dy); // y は下向きに増える。-1=下から上、+1=上から下
+        // 表は下から上へ振った時、裏は上から下へ振った時だけ判定する。
+        const dirOk = (face === "front" && dir < 0) || (face === "back" && dir > 0);
+        if (dirOk) {
+          st.phase = "out";
+          st.outDir = dir;
+          st.peakY = st.smoothY;
+          st.cycleStart = ts;
+          st.outPalm = face;
+        } else {
+          // 逆向きの移動は基準位置として取り込む。次の正しい向きの振りに備える。
+          st.baseY = st.smoothY;
+        }
       }
     } else {
       if (st.outDir < 0) st.peakY = Math.min(st.peakY, st.smoothY);
