@@ -1,7 +1,7 @@
-import { fistMetrics, handFace } from "./hand_shape.js?fix21";
+import { fistMetrics, handFace } from "./hand_shape.js?fix22";
 
 const PARAMS = {
-  amplitude: 0.03,      // 画面高さの 3.0% を片側振幅
+  amplitude: 0.05,      // 画面高さの 5.0% を片側振幅（指の振りで見るため最初の値に戻した）
   minCycleMs: 120,
   maxCycleMs: 1600, // 大きな振りはゆっくりでも拾う
   fireIntervalMs: 150,

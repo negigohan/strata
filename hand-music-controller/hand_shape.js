@@ -70,10 +70,11 @@ export function fistMetrics(lm, worldLm = null) {
 // 拳は向きを見ず、指が閉じているかだけで判定する。
 // 伸展率だけだと、手の甲をカメラへ向けた拳（指先が隠れて伸びて推定される）を
 // 見逃し、逆に開いた指が短縮して見える姿勢を拳と誤判定する。
-// そのため「強く曲がっている」か「やや曲がっていて指先が掌に近い」場合を拳とする。
+// 裏で開いた手は指が奥へ伸びて短縮して見え、ext=0.7 / tip=0.4 程度でも
+// 拳と誤判定された。そのため「強く曲がっている」場合だけを拳とする。
 export function isFist(lm, worldLm = null) {
   const { extension, fingertipPalm } = fistMetrics(lm, worldLm);
-  return extension < 0.68 || (extension < 0.85 && fingertipPalm < 0.72);
+  return extension < 0.6 || (extension < 0.7 && fingertipPalm < 0.35);
 }
 
 // 表・裏は掌法線の角度では判定しない。
