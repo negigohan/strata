@@ -96,7 +96,10 @@ export function isFist(lm, worldLm = null) {
 // 表の状態では指が閉じて見えても拳とは判定しない（誤判定防止）。
 export function handFace(side, lm, worldLm = null) {
   const palmCenterX = (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5;
-  const thumbDx = lm[4].x - palmCenterX;
+  // 親指先端だけを見ると、表のまま親指を反対側へ倒した時に裏になってしまう。
+  // 倒しても位置が変わらない付け根（CMC/MCP）を重く見る。
+  const thumbBaseX = (lm[1].x + lm[2].x) / 2;
+  const thumbDx = 2 * (thumbBaseX - palmCenterX) + (lm[4].x - palmCenterX);
   if (thumbDx === 0) return null;
   const thumbOnRight = thumbDx > 0;
   const face = (side === "right") === thumbOnRight ? "front" : "back";

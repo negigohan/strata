@@ -1,4 +1,4 @@
-import { handFace, palmNormal } from "./hand_shape.js?fix28";
+import { handFace, palmNormal } from "./hand_shape.js?fix29";
 
 // 肉付き手のアニメーション（奥行き対応版）
 //
