@@ -1,7 +1,8 @@
-import { fistMetrics, handFace } from "./hand_shape.js?fix26";
+import { fistMetrics, handFace } from "./hand_shape.js?fix27";
 
 const PARAMS = {
-  amplitude: 0.05,      // 画面高さの 5.0% を片側振幅（指の振りで見るため最初の値に戻した）
+  amplitude: 0.05,      // 裏は画面高さの 5.0%
+  frontAmplitude: 0.035, // 表のアップは親指と四本指が隠れて指先位置が小さく出るため緩める
   minCycleMs: 120,
   maxCycleMs: 1600, // 大きな振りはゆっくりでも拾う
   fireIntervalMs: 150,
@@ -49,9 +50,12 @@ export class GestureEngine {
       const hand = bySide[side];
       if (!hand) {
         if (st.lastSeen && ts - st.lastSeen > PARAMS.undetectedMs) st.undetected = true;
-        st.phase = "idle";
-        st.orientation = null;
-        st.fist = false;
+        // 指が一瞬隠れて検出が途切れても、短時間なら振りの途中として保持する。
+        if (!st.lastSeen || ts - st.lastSeen > 300) {
+          st.phase = "idle";
+          st.orientation = null;
+          st.fist = false;
+        }
         continue;
       }
       st.lastSeen = ts;
@@ -68,10 +72,13 @@ export class GestureEngine {
     const lm = hand.landmarks;
     const palmY = (lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5;
     const tipY = (lm[8].y + lm[12].y + lm[16].y + lm[20].y) / 4;
-    const y = palmY * 0.4 + tipY * 0.6;
-    st.smoothY = st.smoothY === null ? y : st.smoothY + 0.65 * (y - st.smoothY);
     // 表・裏・拳は、指の開閉と親指位置だけで判定する。掌法線の角度は使わない。
     st.orientation = handFace(side, hand.landmarks, hand.worldLandmarks);
+    // 表のアップでは指先が隠れて位置が不安定なため、掌の動きを重く見る。
+    const tipWeight = st.orientation === "front" ? 0.45 : 0.6;
+    const y = palmY * (1 - tipWeight) + tipY * tipWeight;
+    const smoothFactor = st.orientation === "front" ? 0.85 : 0.65;
+    st.smoothY = st.smoothY === null ? y : st.smoothY + smoothFactor * (y - st.smoothY);
     st.fist = st.orientation === "fist";
     st.fistMetrics = fistMetrics(hand.landmarks, hand.worldLandmarks);
     if (st.baseY === null) st.baseY = st.smoothY;
@@ -97,12 +104,14 @@ export class GestureEngine {
       // 振り始める前の表・裏を覚えておく。親指位置判定では大きな振りでも
       // 表・裏は本来入れ替わらないが、親指先端が掌中心を跨ぐ姿勢では
       // 判定が揺れることがあるため、終了時の向きだけでは判定しない。
-      if (Math.abs(dy) < PARAMS.amplitude / 2 &&
+      if (Math.abs(dy) < PARAMS.amplitude * 0.35 &&
           (st.orientation === "front" || st.orientation === "back")) {
         st.idleFace = st.orientation;
       }
-      if (Math.abs(dy) >= PARAMS.amplitude) {
-        const face = st.idleFace || st.orientation;
+      const face0 = st.idleFace || st.orientation;
+      const amp = face0 === "front" ? PARAMS.frontAmplitude : PARAMS.amplitude;
+      if (Math.abs(dy) >= amp) {
+        const face = face0;
         const dir = Math.sign(dy); // y は下向きに増える。-1=下から上、+1=上から下
         // 表は下から上へ振った時、裏は上から下へ振った時だけ判定する。
         const dirOk = (face === "front" && dir < 0) || (face === "back" && dir > 0);
