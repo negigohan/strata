@@ -80,11 +80,12 @@ export function fistMetrics(lm, worldLm = null) {
 // 見逃し、逆に開いた指が短縮して見える姿勢を拳と誤判定する。
 // ext / tip だけでは、裏で開いた手（ext=0.7 / tip=0.4）と
 // 手の甲を見せた拳（ext が高く推定される）が重なって分離できない。
-// そのため、指先が集まっているか親指が寄っている場合だけ拳とする。
+// 実測では裏で開いた手が ext=0.7 / tip=0.4 / spr=1.0 / thu=1.3 だったため、
+// 指先がかなり集まっているか親指が寄っている場合だけ拳とする。
 export function isFist(lm, worldLm = null) {
   const { extension, fingertipPalm, fingertipSpread, thumbTuck } = fistMetrics(lm, worldLm);
   if (extension < 0.6) return true;
-  const gathered = fingertipSpread < 1.05 || thumbTuck < 0.35;
+  const gathered = fingertipSpread < 0.8 || thumbTuck < 0.6;
   return extension < 0.85 && fingertipPalm < 0.72 && gathered;
 }
 

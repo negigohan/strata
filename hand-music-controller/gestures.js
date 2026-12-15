@@ -1,4 +1,4 @@
-import { fistMetrics, handFace } from "./hand_shape.js?fix25";
+import { fistMetrics, handFace } from "./hand_shape.js?fix26";
 
 const PARAMS = {
   amplitude: 0.05,      // 画面高さの 5.0% を片側振幅（指の振りで見るため最初の値に戻した）
@@ -88,6 +88,11 @@ export class GestureEngine {
     }
 
     if (st.phase === "idle") {
+      // 振り幅は静止位置ではなく、直前の最下点（表）/最上点（裏）から測る。
+      // 予備動作で逆へ少し動いてから振っても、振り全体の移動量で判定できる。
+      const faceNow = st.orientation === "front" || st.orientation === "back" ? st.orientation : st.idleFace;
+      if (faceNow === "front") st.baseY = Math.max(st.baseY, st.smoothY);
+      else if (faceNow === "back") st.baseY = Math.min(st.baseY, st.smoothY);
       const dy = st.smoothY - st.baseY;
       // 振り始める前の表・裏を覚えておく。親指位置判定では大きな振りでも
       // 表・裏は本来入れ替わらないが、親指先端が掌中心を跨ぐ姿勢では
