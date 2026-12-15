@@ -1,4 +1,4 @@
-import { fistMetrics, handFace } from "./hand_shape.js?fix24";
+import { fistMetrics, handFace } from "./hand_shape.js?fix25";
 
 const PARAMS = {
   amplitude: 0.05,      // 画面高さの 5.0% を片側振幅（指の振りで見るため最初の値に戻した）
@@ -107,6 +107,12 @@ export class GestureEngine {
           st.peakY = st.smoothY;
           st.cycleStart = ts;
           st.outPalm = face;
+          // 戻りまで待つと、逆向きに動かしている最中に判定したように見える。
+          // 希望方向へ振幅分動いた時点で判定する。
+          if (this.playing && ts - st.lastFire >= PARAMS.fireIntervalMs) {
+            st.lastFire = ts;
+            this.hooks.onStep(side, face);
+          }
         } else {
           // 逆向きの移動は基準位置として取り込む。次の正しい向きの振りに備える。
           st.baseY = st.smoothY;
@@ -117,16 +123,7 @@ export class GestureEngine {
       else st.peakY = Math.max(st.peakY, st.smoothY);
       const back = Math.abs(st.smoothY - st.peakY);
       const span = ts - st.cycleStart;
-      if (back >= PARAMS.amplitude * 0.75) { // 戻りは少し緩く見る
-        // 増減の向きは振り始める前の表・裏で決める。途中で判定が
-        // 揺れても、往復自体は無効にしない。
-        const palm = st.outPalm === "front" || st.outPalm === "back" ? st.outPalm : st.orientation;
-        const faceOk = palm === "front" || palm === "back";
-        if (this.playing && span >= PARAMS.minCycleMs && span <= PARAMS.maxCycleMs &&
-            faceOk && ts - st.lastFire >= PARAMS.fireIntervalMs) {
-          st.lastFire = ts;
-          this.hooks.onStep(side, palm);
-        }
+      if (back >= PARAMS.amplitude * 0.75) { // 戻りは次の振りの準備だけ。ここでは判定しない。
         st.phase = "idle";
         st.settleUntil = ts + 180;
         st.baseY = st.smoothY;
