@@ -23,7 +23,7 @@ function newHandState() {
     peakY: null,
     cycleStart: 0,
     outPalm: null,
-    idleFace: null, // 振り始める前の表・裏（大きな振りで途中に反転しても増減の向きに使う）
+    idleFace: null, // 振り始める前の表・裏（親指先端が掌中心を跨いで判定が揺れても増減の向きに使う）
     settleUntil: 0,
     lastFire: 0,
     lastSeen: 0,
@@ -89,8 +89,9 @@ export class GestureEngine {
 
     if (st.phase === "idle") {
       const dy = st.smoothY - st.baseY;
-      // 振り始める前の表・裏を覚えておく。大きな振りでは指が掌を越えて
-      // 表・裏が途中で入れ替わるため、終了時の向きでは判定しない。
+      // 振り始める前の表・裏を覚えておく。親指位置判定では大きな振りでも
+      // 表・裏は本来入れ替わらないが、親指先端が掌中心を跨ぐ姿勢では
+      // 判定が揺れることがあるため、終了時の向きだけでは判定しない。
       if (Math.abs(dy) < PARAMS.amplitude / 2 &&
           (st.orientation === "front" || st.orientation === "back")) {
         st.idleFace = st.orientation;
@@ -108,8 +109,8 @@ export class GestureEngine {
       const back = Math.abs(st.smoothY - st.peakY);
       const span = ts - st.cycleStart;
       if (back >= PARAMS.amplitude * 0.75) { // 戻りは少し緩く見る
-        // 増減の向きは振り始める前の表・裏で決める。大きな振りで
-        // 途中に表・裏が入れ替わっても、往復自体は無効にしない。
+        // 増減の向きは振り始める前の表・裏で決める。途中で判定が
+        // 揺れても、往復自体は無効にしない。
         const palm = st.outPalm === "front" || st.outPalm === "back" ? st.outPalm : st.orientation;
         const faceOk = palm === "front" || palm === "back";
         if (this.playing && span >= PARAMS.minCycleMs && span <= PARAMS.maxCycleMs &&
