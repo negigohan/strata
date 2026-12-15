@@ -50,10 +50,30 @@ export function fingerExtensionRatio(lm) {
   return sum / FINGER_CHAINS.length;
 }
 
+// 指先が掌（middle MCP）にどれだけ近いか。握ると小さくなる。
+export function fingertipPalmRatio(lm) {
+  const handSize = len(sub(lm[9], lm[0]));
+  const tips = [8, 12, 16, 20];
+  let sum = 0;
+  for (const t of tips) sum += len(sub(lm[t], lm[9]));
+  return sum / tips.length / handSize;
+}
+
+export function fistMetrics(lm, worldLm = null) {
+  const src = worldLm || lm;
+  return {
+    extension: fingerExtensionRatio(src),
+    fingertipPalm: fingertipPalmRatio(src),
+  };
+}
+
 // 拳は向きを見ず、指が閉じているかだけで判定する。
-// worldLandmarks があれば実寸に近い3D座標を使い、無ければ画像landmarksで代用する。
+// 伸展率だけだと、手の甲をカメラへ向けた拳（指先が隠れて伸びて推定される）を
+// 見逃し、逆に開いた指が短縮して見える姿勢を拳と誤判定する。
+// そのため「強く曲がっている」か「やや曲がっていて指先が掌に近い」場合を拳とする。
 export function isFist(lm, worldLm = null) {
-  return fingerExtensionRatio(worldLm || lm) < 0.75;
+  const { extension, fingertipPalm } = fistMetrics(lm, worldLm);
+  return extension < 0.68 || (extension < 0.85 && fingertipPalm < 0.72);
 }
 
 // 表・裏は掌法線の角度では判定しない。

@@ -1,7 +1,7 @@
-import { handFace, wrist } from "./hand_shape.js?fix18";
+import { fistMetrics, handFace, wrist } from "./hand_shape.js?fix19";
 
 const PARAMS = {
-  amplitude: 0.018,     // 画面高さの 1.8% を片側振幅（細かい往復でも反応する）
+  amplitude: 0.03,      // 画面高さの 3.0% を片側振幅
   minCycleMs: 120,
   maxCycleMs: 1000,
   fireIntervalMs: 150,
@@ -28,6 +28,7 @@ function newHandState() {
     lastSeen: 0,
     orientation: null, // "front"（表）/ "back"（裏）/ "fist"（拳）
     fist: false,
+    fistMetrics: null,
     undetected: false,
   };
 }
@@ -66,6 +67,7 @@ export class GestureEngine {
     // 表・裏・拳は、指の開閉と親指位置だけで判定する。掌法線の角度は使わない。
     st.orientation = handFace(side, hand.landmarks, hand.worldLandmarks);
     st.fist = st.orientation === "fist";
+    st.fistMetrics = fistMetrics(hand.landmarks, hand.worldLandmarks);
     if (st.baseY === null) st.baseY = st.smoothY;
 
     // 発火後は静止位置へ素早く追従して基準を更新する
@@ -93,7 +95,7 @@ export class GestureEngine {
       else st.peakY = Math.max(st.peakY, st.smoothY);
       const back = Math.abs(st.smoothY - st.peakY);
       const span = ts - st.cycleStart;
-      if (back >= PARAMS.amplitude) {
+      if (back >= PARAMS.amplitude * 0.75) { // 戻りは少し緩く見る
         const p0 = st.outPalm, p1 = st.orientation; // 往復開始時と終了時の表・裏
         // 往復の途中で一瞬だけ拳・判別不能になっても、表・裏が取れた側を採用する。
         const palm = p0 === "front" || p0 === "back" ? p0 : p1;
@@ -132,6 +134,7 @@ export class GestureEngine {
       phase: st.phase,
       orientation: st.orientation,
       fist: st.fist,
+      fistMetrics: st.fistMetrics,
       undetected: !!st.undetected,
     };
   }
