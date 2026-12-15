@@ -1,4 +1,4 @@
-import { palmNormal, classifyNormal, isFist, wrist } from "./hand_shape.js?fix15b";
+import { handFace, wrist } from "./hand_shape.js?fix17";
 
 const PARAMS = {
   amplitude: 0.05,      // 画面高さの 5% を片側振幅
@@ -26,9 +26,7 @@ function newHandState() {
     settleUntil: 0,
     lastFire: 0,
     lastSeen: 0,
-    nEMA: null, // 掌法線の指数平滑（ノイズで向きが飛ぶのを抑える）
-    orientation: null,
-    camera: false,
+    orientation: null, // "front"（表）/ "back"（裏）/ "fist"（拳）
     fist: false,
     undetected: false,
   };
@@ -50,7 +48,8 @@ export class GestureEngine {
       if (!hand) {
         if (st.lastSeen && ts - st.lastSeen > PARAMS.undetectedMs) st.undetected = true;
         st.phase = "idle";
-        st.nEMA = null; // 消失したら法線平滑をリセット（再検出で古い向きを引き継がない）
+        st.orientation = null;
+        st.fist = false;
         continue;
       }
       st.lastSeen = ts;
@@ -64,21 +63,9 @@ export class GestureEngine {
     const st = this.states[side];
     const y = wrist(hand.landmarks).y;
     st.smoothY = st.smoothY === null ? y : st.smoothY + 0.35 * (y - st.smoothY);
-    // 掌法線をEMA平滑化し、平滑法線で分類する（zノイズで向きがnullに飛ぶのを抑止）
-    const n = palmNormal(hand.landmarks);
-    if (st.nEMA === null) st.nEMA = n;
-    else {
-      st.nEMA = {
-        x: st.nEMA.x + 0.3 * (n.x - st.nEMA.x),
-        y: st.nEMA.y + 0.3 * (n.y - st.nEMA.y),
-        z: st.nEMA.z + 0.3 * (n.z - st.nEMA.z),
-      };
-    }
-    const nl = Math.hypot(st.nEMA.x, st.nEMA.y, st.nEMA.z) || 1e-9;
-    const cls = classifyNormal({ x: st.nEMA.x / nl, y: st.nEMA.y / nl, z: st.nEMA.z / nl });
-    st.orientation = cls === "up" || cls === "down" ? cls : null;
-    st.camera = cls === "camera";
-    st.fist = isFist(hand.landmarks);
+    // 表・裏・拳は、指の開閉と親指位置だけで判定する。掌法線の角度は使わない。
+    st.orientation = handFace(side, hand.landmarks);
+    st.fist = st.orientation === "fist";
     if (st.baseY === null) st.baseY = st.smoothY;
 
     // 発火後は静止位置へ素早く追従して基準を更新する
@@ -107,7 +94,7 @@ export class GestureEngine {
       const back = Math.abs(st.smoothY - st.peakY);
       const span = ts - st.cycleStart;
       if (back >= PARAMS.amplitude) {
-        const p0 = st.outPalm, p1 = st.orientation; // 往復開始時と終了時の掌の向き
+        const p0 = st.outPalm, p1 = st.orientation; // 往復開始時と終了時の表・裏
         if (span >= PARAMS.minCycleMs && span <= PARAMS.maxCycleMs &&
             p0 && p1 && p0 === p1 && ts - st.lastFire >= PARAMS.fireIntervalMs) {
           st.lastFire = ts;
@@ -127,11 +114,11 @@ export class GestureEngine {
     const bySide = {};
     for (const h of hands) bySide[h.side] = h;
     if (!bySide.left || !bySide.right) return;
-    const camL = classifyNormal(palmNormal(bySide.left.landmarks)) === "camera";
-    const camR = classifyNormal(palmNormal(bySide.right.landmarks)) === "camera";
-    const bothCamera = camL && camR;
-    const bothFist = isFist(bySide.left.landmarks) && isFist(bySide.right.landmarks);
-    if (bothCamera) this.hooks.onStart();
+    const faceL = handFace("left", bySide.left.landmarks);
+    const faceR = handFace("right", bySide.right.landmarks);
+    const bothFront = faceL === "front" && faceR === "front";
+    const bothFist = faceL === "fist" && faceR === "fist";
+    if (bothFront) this.hooks.onStart();
     if (bothFist) this.hooks.onStop();
   }
 
@@ -140,7 +127,6 @@ export class GestureEngine {
     return {
       phase: st.phase,
       orientation: st.orientation,
-      camera: st.camera,
       fist: st.fist,
       undetected: !!st.undetected,
     };

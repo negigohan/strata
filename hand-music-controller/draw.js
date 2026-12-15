@@ -1,4 +1,4 @@
-import { classifyNormal, isFist, palmNormal } from "./hand_shape.js?fix16";
+import { handFace, palmNormal } from "./hand_shape.js?fix17";
 
 // 肉付き手のアニメーション（奥行き対応版）
 //
@@ -17,11 +17,9 @@ const SKIN = {
 
 // 向きティントを肌色へあらかじめ混ぜた色。重ね塗りのパスを減らすため。
 const BASE_BY_STATE = {
-  up: "#eac27f", // 掌上
-  down: "#c7c3b8", // 掌下
-  camera: "#d5dd9d", // 掌→カメラ（見えているのは手の甲）
-  away: "#f0c49b", // 掌→自分（見えているのは手のひら）
-  fist: "#d8b49a",
+  front: "#f0c49b", // 表
+  back: "#c7c3b8", // 裏
+  fist: "#d8b49a", // 拳
   none: "#d9bda6",
 };
 
@@ -115,10 +113,10 @@ function drawFleshHand(ctx, W, H, hand) {
   const lm = hand.landmarks;
   if (!lm || lm.length < 21) return;
 
-  const fist = isFist(lm);
-  const normal = palmNormal(lm);
-  const state = classifyNormal(normal); // camera / away / up / down / null
-  const base = fist ? BASE_BY_STATE.fist : BASE_BY_STATE[state] ?? BASE_BY_STATE.none;
+  const state = handFace(hand.side, lm); // front / back / fist / null
+  const fist = state === "fist";
+  const normal = palmNormal(lm); // 爪・掌紋など、見えている面の描画だけに使う
+  const base = BASE_BY_STATE[state] ?? BASE_BY_STATE.none;
 
   // 法線 z 正＝掌がカメラ側＝見えている面は手の甲。z 負＝掌が自分側。
   const dorsal = clamp(normal.z / 0.6, -1, 1); // +1: 甲, -1: 掌
@@ -206,29 +204,19 @@ function drawFleshHand(ctx, W, H, hand) {
     }
   }
 
-  if (state === "up" || state === "down") {
+  if (state === "front" || state === "back") {
     const cx = ((lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5) * W;
     const cy = ((lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5) * H;
-    ctx.strokeStyle = state === "up" ? "#e8b53d" : "#6ec7ff";
+    ctx.strokeStyle = state === "front" ? "#e8b53d" : "#6ec7ff";
     ctx.lineWidth = 3;
     ctx.lineCap = "round";
-    arrow(ctx, cx, cy, state === "up" ? -1 : 1, wF * 1.2);
+    arrow(ctx, cx, cy, state === "front" ? -1 : 1, wF * 1.2);
   }
 
   ctx.font = "13px sans-serif";
   ctx.fillStyle = "#dfe5ef";
   const label = hand.side === "left" ? "左" : "右";
-  const tag = fist
-    ? "こぶし"
-    : state === "camera"
-      ? "掌→カメラ"
-      : state === "away"
-        ? "掌→自分"
-        : state === "up"
-          ? "掌上"
-          : state === "down"
-            ? "掌下"
-            : "判別不能";
+  const tag = fist ? "拳" : state === "front" ? "表" : state === "back" ? "裏" : "判別不能";
   ctx.fillText(`${label}手 ${tag}`, lm[0].x * W + 12, lm[0].y * H + 26);
   ctx.restore();
 }

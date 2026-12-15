@@ -1,4 +1,4 @@
-// 手の形状（21 landmarks）から掌の向き・こぶし・カメラ向きを判定する。
+// 手の形状（21 landmarks）から表・裏・拳を判定する。掌法線は描画の面表現用。
 // landmarks はミラー空間（x→1−x, z→−z）: y は下向きに増え、z 正 = 手前（撮影者側）。
 // x・z は幅基準の正規化、y は高さ基準なので物理比率へ x・z を 4/3 倍する。
 const ASPECT = 4 / 3;
@@ -34,32 +34,30 @@ export function palmNormal(lm) {
   return { x: nx * s, y: ny * s, z: nz * s };
 }
 
-// 平滑化済みの法線単位ベクトルを分類する。
-// カメラ/奥向き（z支配）は上下判定しない。「掌→カメラ」は開始ジェスチャ専用状態。
-export function classifyNormal(n) {
-  const depth = Math.abs(n.z);
-  const vert = Math.abs(n.y);
-  if (depth > 0.6) return n.z > 0 ? "camera" : "away"; // ミラー空間 z 正 = 撮影者側
-  if (vert < 0.38) return null; // 側面・斜めが強い
-  return n.y < 0 ? "up" : "down";
-}
-
-// 掌上/掌下のみを返す。「カメラ/奥」は上下判定ではないので null（camera は facesCamera が見る）。
-export function palmOrientation(lm) {
-  const c = classifyNormal(palmNormal(lm));
-  return c === "up" || c === "down" ? c : null;
-}
-
-export function facesCamera(lm) {
-  return classifyNormal(palmNormal(lm)) === "camera";
-}
-
-export function isFist(lm) {
+// 指の開閉だけを見る指標。指先が middle MCP から離れているほど大きい。
+export function fingerOpenRatio(lm) {
   const handSize = len(sub(lm[9], lm[0]));
   const tips = [8, 12, 16, 20];
   let sum = 0;
   for (const t of tips) sum += len(sub(lm[t], lm[9]));
-  return sum / tips.length / handSize < 0.45;
+  return sum / tips.length / handSize;
+}
+
+// 拳は向きを見ず、指が閉じているかだけで判定する。
+export function isFist(lm) {
+  return fingerOpenRatio(lm) < 0.55;
+}
+
+// 表・裏は掌法線の角度では判定しない。
+// 指が開いていて、親指がその手の左右と同じ側にあれば表、反対側なら裏。
+// 例: 右手は親指が掌中心より右なら表、左なら裏。左手はその逆。
+export function handFace(side, lm) {
+  if (isFist(lm)) return "fist";
+  const palmCenterX = (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5;
+  const thumbDx = lm[4].x - palmCenterX;
+  if (thumbDx === 0) return null;
+  const thumbOnRight = thumbDx > 0;
+  return (side === "right") === thumbOnRight ? "front" : "back";
 }
 
 export function wrist(lm) { return lm[0]; }

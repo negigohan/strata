@@ -1,6 +1,6 @@
 // mock トラッカー: カメラなしで手の landmarks をミラー空間で合成する（検証用）。
 // 鏡像空間（x→1−x, z→−z 相当）で直接合成するので、実カメラの判定規約と同一に検証できる。
-// palm: 'up' | 'down' | 'camera'。curl: 0(開掌)〜1(こぶし)。
+// palm: 'front'（表）| 'back'（裏）。curl: 0(開掌)〜1(拳)。
 // 手は右手モデル（ミラー空間で x大=自分の右手のレイアウト）から左右を作る。
 // [x, L, z, t]: x=指列位置(右手レイアウト), L=指方向距離, z=母指/指の掌側張出し, t=MCP→指先の進行率
 const CANON = [
@@ -33,15 +33,16 @@ const MCP_L = [0, 0, 0, 0, 0, 0.62, 0.62, 0.62, 0.62,
 
 // ポーズ: 指方向 f と掌法線 p（ミラー空間, y は下, z 正 = 撮影者側）
 const POSES = {
-  camera: { f: [0, -1, 0], p: [0, 0, 1] },  // 掌が撮影者側を向く
-  up: { f: [0, 0, -1], p: [0, -1, 0] },      // 掌が上（指は画面奥）
-  down: { f: [0, 0, -1], p: [0, 1, 0] },     // 掌が下（指は画面奥）
+  front: { f: [0, -1, 0], p: [0, 0, -1] }, // 表: 親指がその手の左右と同じ側
+  back: { f: [0, -1, 0], p: [0, 0, 1] },   // 裏: 親指がその手の左右と反対側
 };
 
-// 手の左右レイアウト: 右手は x 正側に pinky（ミラー空間で x大=右手）。左手は x 鏡像。
+// CANON は親指が x 負側。表・裏と左右で x 配置を反転し、親指位置を判定条件に合わせる。
 export function makeSkeleton(hand, scale) {
-  const sx = hand.side === "left" ? -1 : 1;
-  const pose = POSES[hand.palm] || POSES.camera;
+  const sideSign = hand.side === "left" ? -1 : 1;
+  const faceSign = hand.palm === "front" ? -1 : 1;
+  const sx = sideSign * faceSign;
+  const pose = POSES[hand.palm] || POSES.front;
   const [fx, fy, fz] = pose.f;
   const [px, py, pz] = pose.p;
   const tf = 1 - hand.curl; // 1=開掌, 0=こぶし
@@ -65,8 +66,8 @@ export function makeSkeleton(hand, scale) {
 
 export function createMockTracker() {
   const hands = {
-    left: { side: "left", x: 0.30, y: 0.55, palm: "camera", curl: 0.2 },
-    right: { side: "right", x: 0.70, y: 0.55, palm: "camera", curl: 0.2 },
+    left: { side: "left", x: 0.30, y: 0.55, palm: "front", curl: 0.2 },
+    right: { side: "right", x: 0.70, y: 0.55, palm: "front", curl: 0.2 },
   };
   const scale = 0.10;
   let anim = null;

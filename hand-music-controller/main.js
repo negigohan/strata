@@ -1,7 +1,7 @@
-import { createMockTracker } from "./mock_tracker.js?fix16";
-import { GestureEngine, PARAMS } from "./gestures.js?fix16";
-import { drawScene } from "./draw.js?fix16";
-import { AudioEngine } from "./audio_engine.js?fix16";
+import { createMockTracker } from "./mock_tracker.js?fix17";
+import { GestureEngine, PARAMS } from "./gestures.js?fix17";
+import { drawScene } from "./draw.js?fix17";
+import { AudioEngine } from "./audio_engine.js?fix17";
 
 const canvas = document.getElementById("stage");
 const ctx = canvas.getContext("2d");
@@ -27,7 +27,7 @@ const audio = new AudioEngine();
 
 const engine = new GestureEngine({
   onStep(side, palm) {
-    const sign = palm === "up" ? 1 : -1;
+    const sign = palm === "front" ? 1 : -1;
     if (side === "right") {
       state.bpm = Math.min(PARAMS.bpmMax, Math.max(PARAMS.bpmMin, state.bpm + sign * PARAMS.bpmStep));
       audio.setBpm(state.bpm);
@@ -140,11 +140,11 @@ function startMock() {
   tracker = createMockTracker();
   window.addEventListener("keydown", (ev) => {
     const k = ev.key.toLowerCase();
-    if (k === "q") tracker.triggerGesture("right", "up");
-    if (k === "w") tracker.triggerGesture("right", "down");
-    if (k === "a") tracker.triggerGesture("left", "up");
-    if (k === "s") tracker.triggerGesture("left", "down");
-    if (k === "d") tracker.setBothPalm("camera");
+    if (k === "q") tracker.triggerGesture("right", "front");
+    if (k === "w") tracker.triggerGesture("right", "back");
+    if (k === "a") tracker.triggerGesture("left", "front");
+    if (k === "s") tracker.triggerGesture("left", "back");
+    if (k === "d") tracker.setBothPalm("front");
     if (k === "f") tracker.setBothFist(true);
     if (k === "g") tracker.setBothFist(false);
 
@@ -187,7 +187,7 @@ async function startCameraTracker() {
   await video.play();
 
   hud.warn.textContent = "MediaPipe 初期化中…（WASM・モデル読込）";
-  const { createRealTracker } = await import("./hand_tracker.js?fix16");
+  const { createRealTracker } = await import("./hand_tracker.js?fix17");
   tracker = await createRealTracker(video);
 
   if (tracker.fallbackReason) {
@@ -269,9 +269,9 @@ function updateHud(hands) {
   const delegate = tracker.delegate ?? (tracker.fallbackReason ? "CPU" : "-");
 
   debugEl.textContent =
-    `mock: ${tracker.mode} debug=${debugMode} fix16\n` +
-    `左 phase=${l.phase} orient=${l.orientation} camera=${l.camera} fist=${l.fist}\n` +
-    `右 phase=${r.phase} orient=${r.orientation} camera=${r.camera} fist=${r.fist}\n` +
+    `mock: ${tracker.mode} debug=${debugMode} fix17\n` +
+    `左 phase=${l.phase} orient=${l.orientation} fist=${l.fist}\n` +
+    `右 phase=${r.phase} orient=${r.orientation} fist=${r.fist}\n` +
     `右 baseY=${engine.states.right.baseY?.toFixed(3)} smoothY=${engine.states.right.smoothY?.toFixed(3)} ` +
     `peak=${engine.states.right.peakY?.toFixed(3)} outDir=${engine.states.right.outDir}\n` +
     `BPM=${state.bpm} VOL=${Math.round(state.volume * 100)}%\n` +
@@ -284,10 +284,9 @@ function updateHud(hands) {
 
 function labelFor(d) {
   if (d.undetected) return "未検出";
-  if (d.fist) return "こぶし";
-  if (d.camera) return "掌→カメラ";
-  if (d.orientation === "up") return "掌上";
-  if (d.orientation === "down") return "掌下";
+  if (d.fist) return "拳";
+  if (d.orientation === "front") return "表";
+  if (d.orientation === "back") return "裏";
   return "判別不能";
 }
 
