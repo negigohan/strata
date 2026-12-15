@@ -1,9 +1,9 @@
-import { fistMetrics, handFace, wrist } from "./hand_shape.js?fix20";
+import { fistMetrics, handFace } from "./hand_shape.js?fix21";
 
 const PARAMS = {
   amplitude: 0.03,      // 画面高さの 3.0% を片側振幅
   minCycleMs: 120,
-  maxCycleMs: 1000,
+  maxCycleMs: 1600, // 大きな振りはゆっくりでも拾う
   fireIntervalMs: 150,
   bpmStep: 10,
   volStep: 0.10,
@@ -23,6 +23,7 @@ function newHandState() {
     peakY: null,
     cycleStart: 0,
     outPalm: null,
+    idleFace: null, // 振り始める前の表・裏（大きな振りで途中に反転しても増減の向きに使う）
     settleUntil: 0,
     lastFire: 0,
     lastSeen: 0,
@@ -62,7 +63,12 @@ export class GestureEngine {
 
   updateHand(side, hand, ts) {
     const st = this.states[side];
-    const y = wrist(hand.landmarks).y;
+    // 手首だけではなく、掌と指先を含む手全体の上下位置を見る。
+    // 指揮のように手首を中心に指が大きく振れる動きでも往復として拾える。
+    const lm = hand.landmarks;
+    const palmY = (lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5;
+    const tipY = (lm[8].y + lm[12].y + lm[16].y + lm[20].y) / 4;
+    const y = palmY * 0.4 + tipY * 0.6;
     st.smoothY = st.smoothY === null ? y : st.smoothY + 0.65 * (y - st.smoothY);
     // 表・裏・拳は、指の開閉と親指位置だけで判定する。掌法線の角度は使わない。
     st.orientation = handFace(side, hand.landmarks, hand.worldLandmarks);
@@ -83,12 +89,18 @@ export class GestureEngine {
 
     if (st.phase === "idle") {
       const dy = st.smoothY - st.baseY;
+      // 振り始める前の表・裏を覚えておく。大きな振りでは指が掌を越えて
+      // 表・裏が途中で入れ替わるため、終了時の向きでは判定しない。
+      if (Math.abs(dy) < PARAMS.amplitude / 2 &&
+          (st.orientation === "front" || st.orientation === "back")) {
+        st.idleFace = st.orientation;
+      }
       if (Math.abs(dy) >= PARAMS.amplitude) {
         st.phase = "out";
         st.outDir = Math.sign(dy);
         st.peakY = st.smoothY;
         st.cycleStart = ts;
-        st.outPalm = st.orientation;
+        st.outPalm = st.idleFace || st.orientation;
       }
     } else {
       if (st.outDir < 0) st.peakY = Math.min(st.peakY, st.smoothY);
@@ -96,13 +108,12 @@ export class GestureEngine {
       const back = Math.abs(st.smoothY - st.peakY);
       const span = ts - st.cycleStart;
       if (back >= PARAMS.amplitude * 0.75) { // 戻りは少し緩く見る
-        const p0 = st.outPalm, p1 = st.orientation; // 往復開始時と終了時の表・裏
-        // 往復の途中で一瞬だけ拳・判別不能になっても、表・裏が取れた側を採用する。
-        const palm = p0 === "front" || p0 === "back" ? p0 : p1;
+        // 増減の向きは振り始める前の表・裏で決める。大きな振りで
+        // 途中に表・裏が入れ替わっても、往復自体は無効にしない。
+        const palm = st.outPalm === "front" || st.outPalm === "back" ? st.outPalm : st.orientation;
         const faceOk = palm === "front" || palm === "back";
-        const faceConsistent = !faceOk || p0 === p1 || !(p0 === "front" || p0 === "back") || !(p1 === "front" || p1 === "back");
         if (this.playing && span >= PARAMS.minCycleMs && span <= PARAMS.maxCycleMs &&
-            faceOk && faceConsistent && ts - st.lastFire >= PARAMS.fireIntervalMs) {
+            faceOk && ts - st.lastFire >= PARAMS.fireIntervalMs) {
           st.lastFire = ts;
           this.hooks.onStep(side, palm);
         }
