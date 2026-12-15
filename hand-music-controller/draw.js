@@ -1,4 +1,4 @@
-import { handFace, palmNormal } from "./hand_shape.js?fix27";
+import { handFace, palmNormal } from "./hand_shape.js?fix28";
 
 // 肉付き手のアニメーション（奥行き対応版）
 //
@@ -124,7 +124,8 @@ function drawFleshHand(ctx, W, H, hand) {
   const palmAmount = clamp((-dorsal - 0.15) / 0.85, 0, 1);
 
   const wF = distPx(lm[9], lm[5], W, H) * 0.62;
-  const wT = distPx(lm[5], lm[1], W, H) * 0.62;
+  // 親指は他の指より少し太い程度。付け根までの距離を基準にすると太くなりすぎる。
+  const wT = wF * 1.15;
   const handSize = Math.hypot((lm[9].x - lm[0].x) * (W / Math.max(H, 1)), lm[9].y - lm[0].y);
   const palmZ = PALM_POINTS.reduce((sum, i) => sum + zOf(lm[i]), 0) / PALM_POINTS.length;
 
