@@ -9,7 +9,7 @@ Jest、React Testing Library、Supertest、Playwrightの書き方の例である
 
 ```typescript
 it('期待する挙動を説明する', () => {
-  // 準備。入力と前提を用意する
+  // 準備：入力と前提を用意する
   const input = { title: 'テストタスク', priority: 'high' };
 
   // 実行
@@ -24,7 +24,7 @@ it('期待する挙動を説明する', () => {
 
 ## テスト名の付け方
 
-対象、期待する挙動、条件が分かる名前にする。
+対象、期待する挙動、条件が分かる名前にする：
 
 ```typescript
 describe('TaskService.createTask', () => {
@@ -106,7 +106,7 @@ jest.mock('./utils', () => ({
 
 ### モックは境界だけにする
 
-モックにしてよいもの。
+モックにしてよいもの：
 
 - DBへの問い合わせ
 - HTTP通信
@@ -114,7 +114,7 @@ jest.mock('./utils', () => ({
 - 外部APIの呼び出し
 - 必要なら時刻
 
-モックにしないもの。
+モックにしないもの：
 
 - 内部の補助関数
 - 業務ロジック
@@ -124,7 +124,7 @@ jest.mock('./utils', () => ({
 
 ## Reactコンポーネントのテスト
 
-要素は、テスト用のIDではなく、役割とラベルで探す。
+要素は、テスト用のIDではなく、役割とラベルで探す：
 
 ```tsx
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';

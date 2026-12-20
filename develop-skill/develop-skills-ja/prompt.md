@@ -38,7 +38,7 @@
 | コード・diffの品質レビュー | `code-review-and-quality` | ソース全量、テストコード | レビュー報告 |
 | ユーザー向けWeb UIの設計・実装・レビュー | `frontend-ui-engineering` | `SPEC-*.md`、`plan.md`、ソース全量 | UIソース全量、アクセシビリティ検証チェックリスト |
 
-進め方は次のとおり。
+進め方は次のとおり：
 
 1. **要件詰め**：`requirements-grill` で要件を詰める。
 2. **仕様**：`spec-driven-development` で仕様を作り、承認を得る。
