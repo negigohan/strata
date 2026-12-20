@@ -1,0 +1,4 @@
+interface:
+  display_name: "試験項目表 Workbook"
+  short_description: "Excelの書式を維持して試験項目・結果・証跡を作成、更新"
+  brand_color: "#246B50"
