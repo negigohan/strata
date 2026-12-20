@@ -59,8 +59,8 @@ tests/
   unit/    単体テストコード、Dockerfile、README
   screen/  画面テストコード、Dockerfile、README
   results/
-    unit/copilot/    unit/docker/
-    screen/copilot/  screen/docker/
+    unit/agent/    unit/docker/
+    screen/agent/  screen/docker/
 ```
 
 - 成果物に前回のテストコードや試験結果が残っている場合は、消して上書きする。古い結果を今回の結果と混ぜない。
