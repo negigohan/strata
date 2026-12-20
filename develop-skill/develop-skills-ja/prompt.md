@@ -44,8 +44,8 @@
 1. **要件詰め**：`requirements-grill` で要件を詰める。
 2. **仕様**：`spec-driven-development` で仕様を作り、承認を得る。
 3. **計画**：`planning-and-task-breakdown` で計画とタスクを作り、承認を得る。
-4. **実装と単体試験**：`incremental-implementation` と `test-driven-development` でスライスごとに進め、`test-case-workbook` で単体試験シートへ項目を記載する。ユーザー向けWeb UIのスライスでは `frontend-ui-engineering` も併用する。
-5. **画面試験**：`test-driven-development` と `test-case-workbook` で画面試験を行う。
+4. **実装と単体テスト作成**：`incremental-implementation` と `test-driven-development` でスライスごとに進め、`test-case-workbook` で単体試験シートへ項目を記載する。ユーザー向けWeb UIのスライスでは `frontend-ui-engineering` も併用する。
+5. **画面テスト作成**：`test-driven-development` と `test-case-workbook` で画面テストコードと画面試験シートを作成する。
 6. **全体実行と記録**：`test-case-workbook` で単体試験と画面試験の全体実行と記録を行い、NGの修正と再試験を終える。試験の完了条件を満たしてから `code-review-and-quality` でレビューする。
 
 スキルの主な入出力は次のとおり。
