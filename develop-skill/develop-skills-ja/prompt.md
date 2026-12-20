@@ -44,8 +44,8 @@
 1. **要件詰め**：`requirements-grill` で決定事項を詰め、共通理解を確認する。
 2. **仕様**：`spec-driven-development` で仕様を作る。仕様作成後は要約・未決事項を提示して承認を求め、その応答で停止する。
 3. **計画**：`planning-and-task-breakdown` で計画とタスクを作る。計画作成後は承認を得てから実装する。
-4. **実装と単体試験**：`incremental-implementation` と `test-driven-development` でスライスごとに進める。ユーザー向けWeb UIのスライスでは `frontend-ui-engineering` も併用する。単体テストコードを作成するたびに、`test-case-workbook` で単体試験シートへ項目を記載する。試験項目表への記載を、全スライスの完了後にまとめて行わない。
-5. **画面試験**：plan通りに画面テストコードを作成し、その後に `test-case-workbook` で画面試験シートを作成する。
+4. **実装と単体試験**：`incremental-implementation` と `test-driven-development` でスライスごとに進める。ユーザー向けWeb UIのスライスでは `frontend-ui-engineering` も併用する。
+5. **画面試験**：`test-driven-development` と `test-case-workbook` で画面試験を行う。
 6. **全体実行と記録**：単体試験と画面試験の全体を実行し、結果と証跡を試験項目表に記録する。NGがあれば修正と再試験を行い、完了条件を満たしてから `code-review-and-quality` でレビューする。
 
 スキルの主な入出力は次のとおり。
