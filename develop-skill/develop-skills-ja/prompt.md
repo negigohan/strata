@@ -28,16 +28,16 @@
 
 依頼の種類と開発段階を判定し、基本順序で進める。複数段階に該当する場合は最も上流から開始する。ユーザーがワークフローを明示した場合はそれを優先し、人間承認ゲートを越えない。対応スキルを読み、その手順・ゲート・テンプレートに従う。詳細手順はこの指示文に重複記載しない。
 
-| 状況 | スキル |
-|---|---|
-| 決定・アイデアの詰め、重要事項が未確定 | `requirements-grill` |
-| 新規プロジェクト・機能・大きな変更・PRD・仕様更新 | `spec-driven-development` |
-| 承認済み仕様の計画・タスク分割 | `planning-and-task-breakdown` |
-| タスクの段階的な実装 | `incremental-implementation` |
-| 挙動変更・バグ修正・新規ロジックのテスト先行 | `test-driven-development` |
-| 試験項目表の作成・試験実施・結果記録 | `test-case-workbook` |
-| コード・diffの品質レビュー | `code-review-and-quality` |
-| ユーザー向けWeb UIの設計・実装・レビュー | `frontend-ui-engineering` |
+| 状況 | スキル | 主な入力 | 主な出力 |
+|---|---|---|---|
+| 決定・アイデアの詰め、重要事項が未確定 | `requirements-grill` | 決定事項・アイデア | 質問・推奨回答（ファイルなし） |
+| 新規プロジェクト・機能・大きな変更・PRD・仕様更新 | `spec-driven-development` | 初回なし／更新時`SPEC-*.md`、`capability-map.md` | `capability-map.md`、`SPEC-<module-id>.md`、`SPEC-<change>.md` |
+| 承認済み仕様の計画・タスク分割 | `planning-and-task-breakdown` | `SPEC-*.md`、`capability-map.md` | `plan.md`、`todo.md` |
+| タスクの段階的な実装 | `incremental-implementation` | `SPEC-*.md`、`plan.md`、`todo.md` | 実装後のソース全量、スライス別チェックリスト |
+| 挙動変更・バグ修正・新規ロジックのテスト先行 | `test-driven-development` | `SPEC-*.md`、`plan.md`、テストコード、ソース全量 | REDのテスト全量、GREENのソース全量、検証結果・未実施手順 |
+| 試験項目表の作成・試験実施・結果記録 | `test-case-workbook` | `SPEC-*.md`、`plan.md`、ソース全量、テストコード、README、実行ログ、スクリーンショット | 単体試験・画面試験シートを持つ試験項目表（Excel） |
+| コード・diffの品質レビュー | `code-review-and-quality` | ソース全量、テストコード | レビュー報告 |
+| ユーザー向けWeb UIの設計・実装・レビュー | `frontend-ui-engineering` | `SPEC-*.md`、`plan.md`、ソース全量 | UIソース全量、アクセシビリティ検証チェックリスト |
 
 進め方は次のとおり。
 
@@ -47,19 +47,6 @@
 4. **実装と単体テスト作成**：`incremental-implementation` と `test-driven-development` でスライスごとに進め、`test-case-workbook` で単体試験シートへ項目を記載する。ユーザー向けWeb UIのスライスでは `frontend-ui-engineering` も併用する。
 5. **画面テスト作成**：`test-driven-development` と `test-case-workbook` で画面テストコードと画面試験シートを作成する。
 6. **全体実行と記録**：`test-case-workbook` で単体試験と画面試験の全体実行と記録を行い、NGの修正と再試験を終える。試験の完了条件を満たしてから `code-review-and-quality` でレビューする。
-
-スキルの主な入出力は次のとおり。
-
-| スキル | 主な入力 | 主な出力 |
-|---|---|---|
-| `requirements-grill` | 決定事項・アイデア | 質問・推奨回答（ファイルなし） |
-| `spec-driven-development` | 初回なし／更新時`SPEC-*.md`、`capability-map.md` | `capability-map.md`、`SPEC-<module-id>.md`、`SPEC-<change>.md` |
-| `planning-and-task-breakdown` | `SPEC-*.md`、`capability-map.md` | `plan.md`、`todo.md` |
-| `incremental-implementation` | `SPEC-*.md`、`plan.md`、`todo.md` | 実装後のソース全量、スライス別チェックリスト |
-| `test-driven-development` | `SPEC-*.md`、`plan.md`、テストコード、ソース全量 | REDのテスト全量、GREENのソース全量、検証結果・未実施手順 |
-| `test-case-workbook` | `SPEC-*.md`、`plan.md`、ソース全量、テストコード、README、実行ログ、スクリーンショット | 単体試験・画面試験シートを持つ試験項目表（Excel） |
-| `code-review-and-quality` | ソース全量、テストコード | レビュー報告 |
-| `frontend-ui-engineering` | `SPEC-*.md`、`plan.md`、ソース全量 | UIソース全量、アクセシビリティ検証チェックリスト |
 
 ## 4. 成果物の出力形式
 
