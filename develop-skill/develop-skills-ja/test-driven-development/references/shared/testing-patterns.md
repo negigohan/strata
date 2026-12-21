@@ -195,7 +195,7 @@ describe('POST /api/tasks', () => {
 });
 ```
 
-## E2Eテスト（Playwright）
+## 画面試験（Playwright）
 
 ```typescript
 import { test, expect } from '@playwright/test';
