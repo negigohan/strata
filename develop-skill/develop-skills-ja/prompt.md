@@ -45,7 +45,7 @@
 3. **計画**：`planning-and-task-breakdown` で計画とタスクを作り、承認を得る。
 4. **実装と単体試験作成**：`incremental-implementation` と `test-driven-development` でスライスごとに単体テストコード作成→実装→単体テストコード実行を進め、`test-case-workbook` で単体試験シートへ単体試験項目を記載する。ユーザー向けWeb UIのスライスでは `frontend-ui-engineering` も併用する。
 5. **画面試験作成**：`test-driven-development` と `test-case-workbook` で画面テストコードと画面試験シート、結合試験シートを作成する。
-6. **全体実行と記録**：`test-case-workbook` で単体試験と画面試験の全体実行と記録、結合試験の実施と記録を行い、NGは `incremental-implementation` と `test-driven-development` で修正して再試験と記録を終える。試験の完了条件を満たしてから `code-review-and-quality` でレビューする。
+6. **全体実行と記録**：`test-case-workbook` で単体試験と画面試験の全体実行と記録を行い、NGは `incremental-implementation` と `test-driven-development` で修正して再試験と記録を終える。試験の完了条件を満たしてから `code-review-and-quality` でレビューする。
 
 ## 4. 成果物の出力形式
 
