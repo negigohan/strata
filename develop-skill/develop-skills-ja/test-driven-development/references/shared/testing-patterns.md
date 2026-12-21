@@ -155,7 +155,9 @@ describe('TaskForm', () => {
 });
 ```
 
-## APIと結合テスト
+## APIテスト（単体試験）
+
+APIの自動テストは単体試験に含める。結合試験は自動化しない実環境の試験であり、ここには含めない。
 
 ```typescript
 import request from 'supertest';
