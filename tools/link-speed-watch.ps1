@@ -1,4 +1,4 @@
-# リンク速度が 1000Mbps -> 100Mbps に落ちる瞬間を記録する
+﻿# リンク速度が 1000Mbps -> 100Mbps に落ちる瞬間を記録する
 # 使い方: PowerShell で
 #   powershell -ExecutionPolicy Bypass -File .\link-speed-watch.ps1
 # 止めるときは Ctrl+C。記録は同じフォルダの link-speed-log.csv に残る。
